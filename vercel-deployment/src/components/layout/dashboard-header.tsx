@@ -34,11 +34,18 @@ export default function DashboardHeader() {
     <header className="bg-white shadow-sm sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          <div className="flex items-center gap-8">
-            <Link href="/dashboard" className="flex items-center gap-2">
+          <div className="flex items-center gap-8 min-w-0">
+            <Link href="/dashboard" className="flex items-center gap-2 shrink-0">
               <span className="text-2xl font-bold text-purple-600">MultiLLM</span>
             </Link>
-            <nav className="hidden md:flex items-center gap-5">
+            {/* min-w-0 + overflow-x-auto: with 7 links, this can be wider
+                than the space left between the logo and the right-hand user
+                block on a desktop-but-not-huge viewport (~900px) -- without
+                these, flexbox was quietly squeezing the gap between
+                "Settings" and the plan badge down to 0 instead of actually
+                shrinking the nav, so the two visually ran together. This way
+                it scrolls horizontally instead. */}
+            <nav className="hidden md:flex items-center gap-5 overflow-x-auto min-w-0">
               {NAV_LINKS.map((link) => {
                 const active =
                   link.href === "/dashboard"
@@ -50,8 +57,8 @@ export default function DashboardHeader() {
                     href={link.href}
                     className={
                       active
-                        ? "text-purple-600 font-medium"
-                        : "text-slate-700 hover:text-purple-600 font-medium"
+                        ? "text-purple-600 font-medium whitespace-nowrap"
+                        : "text-slate-700 hover:text-purple-600 font-medium whitespace-nowrap"
                     }
                   >
                     {link.label}
@@ -60,7 +67,7 @@ export default function DashboardHeader() {
               })}
             </nav>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 shrink-0">
             {demoMode && (
               <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 text-amber-700 rounded-full text-xs font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />

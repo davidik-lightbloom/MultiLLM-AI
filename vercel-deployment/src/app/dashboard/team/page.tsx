@@ -35,7 +35,7 @@ interface TeamState {
 }
 
 export default function TeamPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [state, setState] = useState<TeamState | null>(null);
   const [loading, setLoading] = useState(true);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -134,6 +134,10 @@ export default function TeamPage() {
       const res = await fetch(`/api/team/members/${user.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
       toast.success("You've left the team");
+      // Leaving reverts this session's effective profile back to their own
+      // (solo) one -- same staleness trap as accepting an invite, so the
+      // auth context has to be re-fetched, not just this page's own state.
+      await refreshUser().catch(() => {});
       await load();
     } catch {
       toast.error("Failed to leave team");

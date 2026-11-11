@@ -17,7 +17,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 // that hook requires wrapping the page in a <Suspense> boundary just to
 // avoid a build warning, which isn't worth it for one query param.
 export default function AcceptTeamInvitePage() {
-  const { user, loading } = useAuth();
+  const { user, loading, refreshUser } = useAuth();
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "accepting" | "success" | "error">("idle");
@@ -45,13 +45,21 @@ export default function AcceptTeamInvitePage() {
           return;
         }
         setStatus("success");
+        // Joining a team changes this session's *effective* profile (the
+        // owner's plan/credits/mode now apply, see AuthProvider.fetchProfile)
+        // -- without re-fetching it here, the header plan badge and every
+        // other `user.profile` consumer keeps showing the pre-join solo
+        // account until a manual page reload. Found live 2026-11-07: a
+        // freshly-joined member's header still read "Free" while the team
+        // page below it already said they were on a Pro owner's team.
+        await refreshUser().catch(() => {});
         setTimeout(() => router.push("/dashboard/team"), 2000);
       } catch {
         setError("Failed to accept invite");
         setStatus("error");
       }
     })();
-  }, [loading, user, token, status, router]);
+  }, [loading, user, token, status, router, refreshUser]);
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
