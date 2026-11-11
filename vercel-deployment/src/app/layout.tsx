@@ -8,23 +8,32 @@ import Header from "@/components/layout/header";
 import Footer from "@/components/layout/footer";
 import StagingBanner from "@/components/layout/staging-banner";
 import BetaBanner from "@/components/layout/beta-banner";
+import { SITE_URL, GOOGLE_SITE_VERIFICATION } from "@/lib/siteUrl";
 
 const inter = Inter({ subsets: ["latin"] });
 
-const BASE_URL = "https://multillm-three.vercel.app";
 const DESCRIPTION = "One prompt. Multiple LLMs. The best answer, automatically selected.";
 
 export const metadata = {
-  metadataBase: new URL(BASE_URL),
+  // Drives every canonical and OpenGraph URL on the site. See lib/siteUrl.ts
+  // for why this must not be a hardcoded preview domain.
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "MultiLLM - Ensemble AI Platform",
     template: "%s — MultiLLM",
   },
   description: DESCRIPTION,
+  alternates: {
+    // Without an explicit canonical, a page reachable on more than one domain
+    // (apex vs www vs the *.vercel.app deploy URL) looks like duplicate
+    // content and Google picks a winner itself -- historically the vercel.app
+    // one, since that is what metadataBase used to advertise.
+    canonical: "/",
+  },
   openGraph: {
     title: "MultiLLM - Ensemble AI Platform",
     description: DESCRIPTION,
-    url: BASE_URL,
+    url: SITE_URL,
     siteName: "MultiLLM",
     type: "website",
   },
@@ -33,6 +42,10 @@ export const metadata = {
     title: "MultiLLM - Ensemble AI Platform",
     description: DESCRIPTION,
   },
+  // Renders <meta name="google-site-verification"> only when the token is
+  // configured, which is one of the ways to verify the property in Search
+  // Console (DNS TXT is the other, and survives hosting changes better).
+  ...(GOOGLE_SITE_VERIFICATION ? { verification: { google: GOOGLE_SITE_VERIFICATION } } : {}),
 };
 
 export default function RootLayout({

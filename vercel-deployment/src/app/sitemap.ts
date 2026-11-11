@@ -1,11 +1,27 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/siteUrl";
 
-const BASE_URL = "https://multillm-three.vercel.app";
+// Only publicly useful, indexable pages belong here. Notably absent:
+//   /login, /forgot-password, /reset-password -- auth forms with no search
+//     value, and ones you actively don't want ranking for brand queries.
+//   /team/accept -- carries a single-use invite token in the query string;
+//     crawling it would burn real invites.
+//   /dashboard/*, /api/* -- already disallowed in robots.ts.
+// A sitemap listing URLs on a different host than the one serving it is
+// discarded wholesale by Google, which is why these are built from SITE_URL
+// rather than a hardcoded origin (see lib/siteUrl.ts).
+const ROUTES: { path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] }[] = [
+  { path: "", priority: 1.0, changeFrequency: "weekly" },
+  { path: "/pricing", priority: 0.8, changeFrequency: "weekly" },
+  { path: "/test-results", priority: 0.3, changeFrequency: "monthly" },
+];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ["", "/login", "/test-results"];
-  return routes.map((route) => ({
-    url: `${BASE_URL}${route}`,
-    lastModified: new Date(),
+  const lastModified = new Date();
+  return ROUTES.map(({ path, priority, changeFrequency }) => ({
+    url: `${SITE_URL}${path}`,
+    lastModified,
+    changeFrequency,
+    priority,
   }));
 }
