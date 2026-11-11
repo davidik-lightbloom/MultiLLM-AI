@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import datetime
+import email.utils
 import hashlib
 import json
 import logging
@@ -106,6 +108,15 @@ TOP_K_SOURCES = 6
 # tune via env if it's too short (keeps retrying a dead key) or too long
 # (skips a key that already recovered).
 KEY_DRAIN_COOLDOWN_SECONDS = int(os.environ.get("KEY_DRAIN_COOLDOWN_SECONDS", "300") or "300")
+
+# Ceiling on a provider-supplied Retry-After (see cooldown_seconds_for). Some
+# providers answer a quota exhaustion with a reset time hours or a day out;
+# honouring that literally would strand an otherwise-good key for the rest of
+# the billing window, when a far cheaper strategy is to re-probe it sooner and
+# pay one wasted call to find out it recovered.
+KEY_DRAIN_MAX_COOLDOWN_SECONDS = int(
+    os.environ.get("KEY_DRAIN_MAX_COOLDOWN_SECONDS", "3600") or "3600"
+)
 
 SAVE_HISTORY_DEFAULT = os.environ.get("SAVE_HISTORY", "1").strip() == "1"
 PRIVACY_REDACTION_DEFAULT = os.environ.get("PRIVACY_REDACTION", "1").strip() == "1"
@@ -338,6 +349,103 @@ def _translate_rep_penalty(value: float) -> float:
     return round(value - 1.0, 3)
 
 
+class ProviderHTTPError(RuntimeError):
+    """A provider HTTP failure that still carries its status and Retry-After.
+
+    http_post_json used to raise a plain RuntimeError(f"HTTP {status}: ...")
+    and throw the response headers away, so the provider's own Retry-After --
+    the one piece of information that says *how long* a rate limit lasts --
+    never reached the cooldown logic, which fell back to a fixed 300s for
+    everything.
+
+    Subclasses RuntimeError and keeps str() byte-identical to the old format
+    on purpose: every existing `"HTTP 429" in str(exc)` check and
+    `except Exception` handler across the providers keeps working untouched,
+    and call sites can opt into the structured fields as they're updated.
+    """
+
+    def __init__(self, status_code: int, detail: str, retry_after: "int | None" = None) -> None:
+        super().__init__(f"HTTP {status_code}: {detail}")
+        self.status_code = status_code
+        self.detail = detail
+        self.retry_after = retry_after
+
+
+def parse_retry_after(value: "str | None") -> "int | None":
+    """Parse a Retry-After header into whole seconds.
+
+    RFC 9110 allows either delta-seconds ("120") or an HTTP-date
+    ("Wed, 21 Oct 2026 07:28:00 GMT"); providers send both, so handle both and
+    return None for anything unparseable rather than guessing. A date already
+    in the past yields 0, not a negative cooldown.
+    """
+    if not value:
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        return max(0, int(float(text)))
+    except ValueError:
+        pass
+    try:
+        retry_at = email.utils.parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if retry_at is None:
+        return None
+    if retry_at.tzinfo is None:
+        retry_at = retry_at.replace(tzinfo=datetime.timezone.utc)
+    delta = (retry_at - datetime.datetime.now(datetime.timezone.utc)).total_seconds()
+    return max(0, int(delta))
+
+
+def _retry_after_from(exc: Exception) -> "int | None":
+    """Dig a Retry-After out of whichever exception shape a provider raised.
+
+    Two shapes reach the drain logic: ProviderHTTPError (the httpx-based
+    Gemini/Mistral path, which parses the header up front) and the openai
+    SDK's RateLimitError, which exposes the raw httpx response instead. Both
+    are handled here so callers don't have to care which provider they're on.
+    """
+    # Every access here is inside the try: these attributes can be properties
+    # on a third-party SDK's exception type, and getattr() only swallows
+    # AttributeError -- anything else a property raises would propagate and
+    # turn a recoverable rate-limit into a crash.
+    try:
+        direct = getattr(exc, "retry_after", None)
+        if direct is not None:
+            return direct
+        headers = getattr(getattr(exc, "response", None), "headers", None)
+        if headers is None:
+            return None
+        return parse_retry_after(headers.get("Retry-After"))
+    except Exception:
+        return None
+
+
+def cooldown_seconds_for(exc: Exception) -> int:
+    """How long to sideline the key that raised `exc`.
+
+    Prefers the provider's own Retry-After, clamped into
+    [1, KEY_DRAIN_MAX_COOLDOWN_SECONDS]: a provider that asks for a 24h
+    backoff would otherwise strand a key for the rest of the day, and a 0s
+    hint would mark-and-immediately-unmark for no benefit. Falls back to the
+    fixed KEY_DRAIN_COOLDOWN_SECONDS when there's no usable header, which is
+    the behaviour every call site had before.
+    """
+    retry_after = _retry_after_from(exc)
+    if retry_after is None:
+        return KEY_DRAIN_COOLDOWN_SECONDS
+    try:
+        seconds = int(float(retry_after))
+    except (TypeError, ValueError):
+        # Some SDKs expose retry_after as a timedelta or an opaque object.
+        # Fall back rather than guessing at its units.
+        return KEY_DRAIN_COOLDOWN_SECONDS
+    return max(1, min(seconds, KEY_DRAIN_MAX_COOLDOWN_SECONDS))
+
+
 # ---- Key-health circuit breaker --------------------------------------
 #
 # When a provider call fails with a rate-limit/quota error, the key that
@@ -401,7 +509,11 @@ class _RedisKeyHealth:
 
     def mark_drained(self, fingerprint: str, cooldown_seconds: int) -> None:
         try:
-            self._command("SET", fingerprint, "1", "EX", cooldown_seconds)
+            # Redis EX wants a positive integer. Callers may pass a float
+            # (tests use sub-second cooldowns, and a parsed Retry-After can be
+            # fractional), which Redis would reject outright -- losing the
+            # drain mark entirely and leaving a dead key in rotation.
+            self._command("SET", fingerprint, "1", "EX", max(1, int(cooldown_seconds)))
         except Exception as exc:
             logger.warning("Key-health Redis write failed (drain mark lost): %s", exc)
 
@@ -719,7 +831,11 @@ def http_post_json(
             return response.json() if response.text.strip() else {}
     except httpx.HTTPStatusError as exc:
         detail = normalize_whitespace(exc.response.text)[:360]
-        raise RuntimeError(f"HTTP {exc.response.status_code}: {detail}") from exc
+        raise ProviderHTTPError(
+            exc.response.status_code,
+            detail,
+            parse_retry_after(exc.response.headers.get("Retry-After")),
+        ) from exc
     except httpx.RequestError as exc:
         raise RuntimeError(f"Network error: {exc}") from exc
 
@@ -821,7 +937,7 @@ class OpenAIProvider:
                 last_error = RuntimeError("Empty response from OpenAI-compatible provider")
             except RateLimitError as exc:
                 last_error = exc
-                self._keys.mark_drained(key)
+                self._keys.mark_drained(key, cooldown_seconds_for(exc))
                 logger.warning(
                     "%s attempt %d/%d failed (key marked drained): %s", self.name, attempt + 1, MAX_RETRIES, exc
                 )
@@ -962,7 +1078,7 @@ class GeminiProvider:
                     # Quota or auth errors can vary by model; try next model quickly.
                     if "HTTP 429" in str(exc) or "HTTP 401" in str(exc) or "HTTP 403" in str(exc):
                         if "HTTP 429" in str(exc):
-                            self._keys.mark_drained(key)
+                            self._keys.mark_drained(key, cooldown_seconds_for(exc))
                         break
                     time.sleep(2**attempt)
         logger.error("%s call failed after retries: %s", self.name, last_error)
@@ -1019,7 +1135,7 @@ class MistralProvider:
             except Exception as exc:
                 last_error = exc
                 if "HTTP 429" in str(exc):
-                    self._keys.mark_drained(key)
+                    self._keys.mark_drained(key, cooldown_seconds_for(exc))
                 logger.warning("%s attempt %d/%d failed: %s", self.name, attempt + 1, MAX_RETRIES, exc)
                 time.sleep(2**attempt)
         logger.error("%s call failed after retries: %s", self.name, last_error)

@@ -7,6 +7,8 @@ No real network calls or API keys are used anywhere in this file.
 
 from __future__ import annotations
 
+import datetime
+import email.utils
 import sys
 import time
 from pathlib import Path
@@ -19,6 +21,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from ai_client import (
     Candidate,
     GenerationConfig,
+    KEY_DRAIN_COOLDOWN_SECONDS,
+    KEY_DRAIN_MAX_COOLDOWN_SECONDS,
+    ProviderHTTPError,
     RoundRobinKeys,
     SourceChunk,
     SourceIndex,
@@ -28,8 +33,10 @@ from ai_client import (
     bias_score,
     build_ensemble_answer,
     clarity_score,
+    cooldown_seconds_for,
     detect_sensitive_hits,
     load_keys_from_env,
+    parse_retry_after,
     redact_sensitive,
     source_support_score,
     synthesize_answer,
@@ -487,3 +494,117 @@ def test_retrieve_rejects_a_sentence_that_merely_reduces_to_one_word():
     # A genuinely single-word query for the same incidental term still
     # matches -- the exception itself isn't removed, just correctly scoped.
     assert [c.source_id for c in index.retrieve("time")] == ["S1"]
+
+
+# ---------------------------------------------------------------------------
+# Retry-After handling -- provider-supplied key cooldowns
+# ---------------------------------------------------------------------------
+
+
+def test_provider_http_error_str_is_unchanged_from_the_plain_runtime_error():
+    """ProviderHTTPError has to stay a drop-in for the RuntimeError it
+    replaced: every provider's drain logic still does `"HTTP 429" in str(exc)`,
+    and an `except Exception` handler must keep catching it."""
+    exc = ProviderHTTPError(429, "rate limit exceeded", retry_after=30)
+    assert str(exc) == "HTTP 429: rate limit exceeded"
+    assert "HTTP 429" in str(exc)
+    assert isinstance(exc, RuntimeError)
+
+
+def test_parse_retry_after_delta_seconds():
+    assert parse_retry_after("120") == 120
+
+
+def test_parse_retry_after_truncates_fractional_seconds():
+    assert parse_retry_after("1.5") == 1
+
+
+def test_parse_retry_after_http_date():
+    # RFC 9110 permits an HTTP-date as well as delta-seconds, and providers
+    # send both.
+    future = email.utils.format_datetime(
+        datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=90)
+    )
+    parsed = parse_retry_after(future)
+    assert parsed is not None
+    assert 80 <= parsed <= 95
+
+
+def test_parse_retry_after_past_http_date_is_zero_not_negative():
+    past = email.utils.format_datetime(
+        datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
+    )
+    assert parse_retry_after(past) == 0
+
+
+@pytest.mark.parametrize("value", [None, "", "   ", "not-a-date", "soon"])
+def test_parse_retry_after_returns_none_for_unusable_values(value):
+    assert parse_retry_after(value) is None
+
+
+def test_cooldown_honours_a_provider_supplied_retry_after():
+    assert cooldown_seconds_for(ProviderHTTPError(429, "slow down", retry_after=42)) == 42
+
+
+def test_cooldown_falls_back_to_the_fixed_default_without_retry_after():
+    # Both the structured error with no header and a bare RuntimeError (the
+    # pre-existing shape) land on the old fixed cooldown.
+    assert cooldown_seconds_for(ProviderHTTPError(429, "slow down")) == KEY_DRAIN_COOLDOWN_SECONDS
+    assert cooldown_seconds_for(RuntimeError("HTTP 429: slow down")) == KEY_DRAIN_COOLDOWN_SECONDS
+
+
+def test_cooldown_clamps_an_absurd_retry_after():
+    # A provider quoting a next-day quota reset must not strand the key for
+    # the rest of the billing window.
+    exc = ProviderHTTPError(429, "quota exhausted", retry_after=86400)
+    assert cooldown_seconds_for(exc) == KEY_DRAIN_MAX_COOLDOWN_SECONDS
+
+
+def test_cooldown_floors_a_zero_retry_after_at_one_second():
+    # Marking and immediately unmarking buys nothing.
+    assert cooldown_seconds_for(ProviderHTTPError(429, "slow down", retry_after=0)) == 1
+
+
+def test_cooldown_reads_an_openai_sdk_style_response_header():
+    """openai's RateLimitError exposes the raw httpx response rather than a
+    parsed retry_after, so both exception shapes have to work."""
+
+    class _Response:
+        headers = {"Retry-After": "7"}
+
+    class _SdkError(Exception):
+        response = _Response()
+
+    assert cooldown_seconds_for(_SdkError()) == 7
+
+
+def test_cooldown_survives_an_exception_whose_attributes_raise():
+    """getattr() only swallows AttributeError, so a third-party SDK exception
+    with a property that raises anything else would otherwise crash the drain
+    path instead of rate-limiting cleanly."""
+
+    class _Response:
+        @property
+        def headers(self):
+            raise ValueError("boom")
+
+    class _SdkError(Exception):
+        response = _Response()
+
+    assert cooldown_seconds_for(_SdkError()) == KEY_DRAIN_COOLDOWN_SECONDS
+
+
+def test_cooldown_falls_back_for_a_non_numeric_retry_after():
+    class _SdkError(Exception):
+        retry_after = datetime.timedelta(seconds=5)
+
+    assert cooldown_seconds_for(_SdkError()) == KEY_DRAIN_COOLDOWN_SECONDS
+
+
+def test_a_short_provider_cooldown_skips_then_restores_the_key():
+    rr = RoundRobinKeys(["a", "b"], provider_name="test-provider-retry-after")
+    rr.mark_drained("a", cooldown_seconds_for(ProviderHTTPError(429, "x", retry_after=1)))
+    assert rr.next() == "b"
+    assert rr.next() == "b"
+    time.sleep(1.05)
+    assert {rr.next(), rr.next()} == {"a", "b"}
