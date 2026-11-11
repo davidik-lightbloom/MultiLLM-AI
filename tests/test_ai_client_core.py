@@ -24,6 +24,7 @@ from ai_client import (
     KEY_DRAIN_COOLDOWN_SECONDS,
     KEY_DRAIN_MAX_COOLDOWN_SECONDS,
     MAX_RETRY_SLEEP_SECONDS,
+    PROVIDER_BREAKER_THRESHOLD,
     ProviderHTTPError,
     RoundRobinKeys,
     SourceChunk,
@@ -38,7 +39,11 @@ from ai_client import (
     clarity_score,
     cooldown_seconds_for,
     detect_sensitive_hits,
+    healthy_providers,
+    is_provider_tripped,
+    is_provider_wide_failure,
     load_keys_from_env,
+    note_provider_failure,
     parse_retry_after,
     redact_sensitive,
     source_support_score,
@@ -700,3 +705,78 @@ def test_retry_sleep_is_capped():
     started = time.monotonic()
     _retry_sleep(attempt=10, max_attempts=50)
     assert time.monotonic() - started <= MAX_RETRY_SLEEP_SECONDS + 0.3
+
+
+# ---------------------------------------------------------------------------
+# Provider-level circuit breaker (408/5xx), distinct from per-key drain (429)
+# ---------------------------------------------------------------------------
+
+
+class _FakeProvider:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
+@pytest.mark.parametrize("status", [408, 500, 502, 503, 504])
+def test_provider_wide_failure_recognises_server_errors(status):
+    assert is_provider_wide_failure(ProviderHTTPError(status, "boom")) is True
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 429])
+def test_provider_wide_failure_excludes_client_errors(status):
+    # 429 especially: that's the key-drain path's job. Treating it as
+    # provider-wide would sideline a whole provider the moment one key hit
+    # its quota, even though every sibling key is still fine.
+    assert is_provider_wide_failure(ProviderHTTPError(status, "nope")) is False
+
+
+def test_provider_wide_failure_falls_back_to_string_matching():
+    # Providers reached through an SDK don't carry a structured status.
+    assert is_provider_wide_failure(RuntimeError("HTTP 503: upstream down")) is True
+    assert is_provider_wide_failure(RuntimeError("HTTP 429: slow down")) is False
+
+
+def test_breaker_trips_only_after_the_threshold():
+    name = "test-breaker-threshold"
+    exc = ProviderHTTPError(503, "down")
+    for _ in range(PROVIDER_BREAKER_THRESHOLD - 1):
+        assert note_provider_failure(name, exc) is False
+        assert is_provider_tripped(name) is False
+    assert note_provider_failure(name, exc) is True
+    assert is_provider_tripped(name) is True
+
+
+def test_rate_limits_never_trip_the_breaker():
+    name = "test-breaker-429-only"
+    exc = ProviderHTTPError(429, "slow down")
+    for _ in range(PROVIDER_BREAKER_THRESHOLD * 3):
+        assert note_provider_failure(name, exc) is False
+    assert is_provider_tripped(name) is False
+
+
+def test_unnamed_provider_is_never_tripped():
+    assert note_provider_failure("", ProviderHTTPError(503, "down")) is False
+    assert is_provider_tripped("") is False
+
+
+def test_healthy_providers_filters_a_tripped_provider():
+    good = _FakeProvider("test-healthy-good")
+    bad = _FakeProvider("test-healthy-bad")
+    for _ in range(PROVIDER_BREAKER_THRESHOLD):
+        note_provider_failure(bad.name, ProviderHTTPError(500, "down"))
+    assert healthy_providers([good, bad]) == [good]
+
+
+def test_healthy_providers_never_returns_empty():
+    """A stale or over-eager breaker must not be able to make the ensemble
+    answer nothing at all -- one wasted call discovering a provider recovered
+    is far cheaper than a query that cannot run."""
+    only = _FakeProvider("test-healthy-all-down")
+    for _ in range(PROVIDER_BREAKER_THRESHOLD):
+        note_provider_failure(only.name, ProviderHTTPError(500, "down"))
+    assert is_provider_tripped(only.name) is True
+    assert healthy_providers([only]) == [only]
+
+
+def test_healthy_providers_passes_through_an_empty_list():
+    assert healthy_providers([]) == []

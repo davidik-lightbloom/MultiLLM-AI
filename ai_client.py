@@ -612,6 +612,102 @@ def _build_key_health_backend() -> "_InMemoryKeyHealth | _RedisKeyHealth":
 _KEY_HEALTH = _build_key_health_backend()
 
 
+# ---- Provider-level circuit breaker ----------------------------------
+#
+# Distinct from the key drain above, and deliberately so. A 429 means *this
+# key* is rate-limited while its siblings are fine, so draining one key and
+# rotating is exactly right. A 408/5xx means the *provider* is struggling --
+# every key would fail identically -- so draining keys one at a time just
+# burns the whole pool against a service that is down. That case trips a
+# provider-wide breaker instead, after a few consecutive failures so a single
+# blip doesn't sideline a healthy provider.
+#
+# Shares the key-health backend (Redis when configured, in-process dict
+# otherwise) under its own fingerprint prefix, rather than standing up a
+# second piece of infrastructure.
+PROVIDER_BREAKER_THRESHOLD = int(os.environ.get("PROVIDER_BREAKER_THRESHOLD", "3") or "3")
+PROVIDER_BREAKER_COOLDOWN_SECONDS = int(
+    os.environ.get("PROVIDER_BREAKER_COOLDOWN_SECONDS", "60") or "60"
+)
+
+# 408 plus the 5xx range. 429 is excluded on purpose: that is the key-drain
+# path's job, and treating it as provider-wide would sideline a provider the
+# moment one key hit its quota.
+_PROVIDER_WIDE_STATUSES = frozenset({408, 500, 501, 502, 503, 504, 505})
+
+
+def _provider_fingerprint(provider_name: str) -> str:
+    digest = hashlib.sha256(f"provider:{provider_name}".encode("utf-8")).hexdigest()
+    return f"providerhealth:{digest[:40]}"
+
+
+def is_provider_wide_failure(exc: Exception) -> bool:
+    """Whether `exc` indicates the provider itself is unhealthy."""
+    try:
+        status = getattr(exc, "status_code", None)
+        if status is not None:
+            return int(status) in _PROVIDER_WIDE_STATUSES
+    except (TypeError, ValueError):
+        pass
+    # Providers reached through an SDK rather than http_post_json don't carry
+    # a structured status, so fall back to the same string shape the rest of
+    # this module already matches on.
+    text = str(exc)
+    return any(f"HTTP {status}" in text for status in _PROVIDER_WIDE_STATUSES)
+
+
+def is_provider_tripped(provider_name: str) -> bool:
+    if not provider_name:
+        return False
+    return _KEY_HEALTH.is_drained(_provider_fingerprint(provider_name))
+
+
+def note_provider_failure(provider_name: str, exc: Exception) -> bool:
+    """Count a failure against `provider_name`; True if the breaker tripped.
+
+    Only provider-wide failures count -- a rate limit leaves the provider
+    perfectly healthy for every other key. Returns False (and records nothing)
+    otherwise, so callers can hand it every exception unconditionally.
+    """
+    if not provider_name or not is_provider_wide_failure(exc):
+        return False
+    fingerprint = _provider_fingerprint(provider_name)
+    strikes = _KEY_HEALTH.record_strike(fingerprint)
+    if strikes < PROVIDER_BREAKER_THRESHOLD:
+        return False
+    _KEY_HEALTH.mark_drained(fingerprint, PROVIDER_BREAKER_COOLDOWN_SECONDS)
+    logger.warning(
+        "Provider %s circuit breaker tripped after %d consecutive failures -- "
+        "skipping it for %ds. Last error: %s",
+        provider_name,
+        strikes,
+        PROVIDER_BREAKER_COOLDOWN_SECONDS,
+        exc,
+    )
+    return True
+
+
+def healthy_providers(providers: Sequence[Any]) -> List[Any]:
+    """Drop providers whose breaker is currently open.
+
+    Never returns empty. If every provider is tripped, the original list comes
+    back unchanged: a stale or over-eager breaker must not be able to make the
+    ensemble answer nothing at all, and one wasted call that discovers a
+    provider recovered is far cheaper than a query that cannot run. Same
+    degradation stance as RoundRobinKeys.next() taking a drained key rather
+    than raising.
+    """
+    healthy = [p for p in providers if not is_provider_tripped(getattr(p, "name", ""))]
+    if not healthy:
+        if providers:
+            logger.warning(
+                "Every provider's circuit breaker is open -- proceeding with the full "
+                "stack anyway rather than failing the query outright."
+            )
+        return list(providers)
+    return healthy
+
+
 class RoundRobinKeys:
     """Rotates through API keys, skipping ones currently marked drained.
 
@@ -1046,10 +1142,12 @@ class OpenAIProvider:
                 _retry_sleep(attempt)
             except (APITimeoutError, APIError) as exc:
                 last_error = exc
+                note_provider_failure(self.name, exc)
                 logger.warning("%s attempt %d/%d failed: %s", self.name, attempt + 1, MAX_RETRIES, exc)
                 _retry_sleep(attempt)
             except Exception as exc:
                 last_error = exc
+                note_provider_failure(self.name, exc)
                 logger.warning("%s attempt %d/%d failed: %s", self.name, attempt + 1, MAX_RETRIES, exc)
                 _retry_sleep(attempt)
         logger.error("%s call failed after %d retries: %s", self.name, MAX_RETRIES, last_error)
@@ -1171,6 +1269,7 @@ class GeminiProvider:
                     last_error = RuntimeError("Empty response from Gemini provider")
                 except Exception as exc:
                     last_error = exc
+                    note_provider_failure(self.name, exc)
                     logger.warning(
                         "%s (%s) attempt %d/%d failed: %s", self.name, candidate_model, attempt + 1, MAX_RETRIES, exc
                     )
@@ -1238,6 +1337,7 @@ class MistralProvider:
                 last_error = exc
                 if "HTTP 429" in str(exc):
                     self._keys.mark_drained_for(key, exc)
+                note_provider_failure(self.name, exc)
                 logger.warning("%s attempt %d/%d failed: %s", self.name, attempt + 1, MAX_RETRIES, exc)
                 _retry_sleep(attempt)
         logger.error("%s call failed after retries: %s", self.name, last_error)
@@ -1935,7 +2035,19 @@ def _route_for_query(
     behavior can be verified/tuned by watching server logs."""
     from prompt_router import route_prompt
 
-    decision = route_prompt(user_input, providers, BOT_PERSONAS, bot_count)
+    # Filter before routing, not after: route_prompt picks providers by its
+    # category's priority order, so handing it a provider whose breaker is
+    # open would let that provider win the top slot and fail the whole
+    # category. healthy_providers() never returns empty.
+    eligible = healthy_providers(providers)
+    if len(eligible) != len(providers):
+        logger.info(
+            "skipping %d provider(s) with an open circuit breaker: %s",
+            len(providers) - len(eligible),
+            [getattr(p, "name", "?") for p in providers if p not in eligible],
+        )
+
+    decision = route_prompt(user_input, eligible, BOT_PERSONAS, bot_count)
     if decision.routed:
         logger.info(
             "prompt routed: category=%s confidence=%.2f providers=%s personas=%s",
