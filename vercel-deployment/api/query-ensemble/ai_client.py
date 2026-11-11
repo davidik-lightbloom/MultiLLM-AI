@@ -2207,6 +2207,7 @@ def build_ensemble_answer(
     deep_review: bool = False,
     failures_out: "List[Dict[str, str]] | None" = None,
     provider_timeout_seconds: "float | None" = None,
+    mode: "str | None" = None,
 ) -> Tuple[str, List[Candidate], Dict[str, float], "float | None"]:
     """`failures_out`, if given a list, gets each failed bot's
     {provider_name, bot_name, reason} appended to it -- an additive,
@@ -2222,7 +2223,7 @@ def build_ensemble_answer(
 
     # Trim once per query, reused by every parallel bot call below -- the
     # real saving is this trimmed context times bot_count, not just once.
-    optimized = optimize_context(sources, history)
+    optimized = optimize_context(sources, history, mode=mode)
     sources = optimized.sources
     history = optimized.history
     token_savings = optimized.savings.as_dict()
@@ -2301,6 +2302,7 @@ def build_ensemble_answer_stream(
     privacy_redaction: bool,
     gen_p: "GenerationConfig" = GenerationConfig(),
     deep_review: bool = False,
+    mode: "str | None" = None,
 ):
     """Generator twin of build_ensemble_answer (Feature 2: streaming
     synthesis). Candidate generation/scoring is identical (delegates to the
@@ -2324,7 +2326,7 @@ def build_ensemble_answer_stream(
 
     yield {"event": "status", "stage": "querying_models"}
 
-    optimized = optimize_context(sources, history)
+    optimized = optimize_context(sources, history, mode=mode)
     sources = optimized.sources
     history = optimized.history
     token_savings = optimized.savings.as_dict()

@@ -320,6 +320,11 @@ async def query_ensemble(request: QueryRequest, http_request: Request, response:
             privacy_redaction=privacy_redaction,
             deep_review=deep_review_effective,
             failures_out=provider_failures,
+            # Drives token_optimizer's context budgets: Fast trims harder than
+            # Deep. Passed separately from bot_count even though both derive
+            # from mode, because they tune opposite ends of the same cost --
+            # bot_count is how many calls, this is how big each one is.
+            mode=mode,
         )
         latency_ms = (time.perf_counter() - start) * 1000
 
@@ -486,6 +491,7 @@ async def query_ensemble_stream(request: QueryRequest, http_request: Request):
                 bot_count=bot_count,
                 privacy_redaction=privacy_redaction,
                 deep_review=deep_review_effective,
+                mode=mode,
             ):
                 if event["event"] != "done":
                     yield f"data: {json.dumps(event)}\n\n"

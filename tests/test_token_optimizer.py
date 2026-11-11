@@ -16,6 +16,9 @@ from token_optimizer import (
     TokenSavingsReport,
     compress_source_chunk_text,
     estimate_tokens,
+    DEFAULT_BUDGETS,
+    MODE_BUDGETS,
+    budgets_for_mode,
     optimize_context,
     optimize_history,
     optimize_sources,
@@ -111,3 +114,52 @@ def test_token_savings_report_addition():
     assert combined.optimized_tokens == 200
     assert combined.saved_tokens == 100
     assert combined.saved_pct == pytest.approx(33.3, abs=0.5)
+
+
+# ---------------------------------------------------------------------------
+# Mode-aware context budgets
+# ---------------------------------------------------------------------------
+
+
+def test_fast_mode_trims_harder_than_deep():
+    sources = [FakeSourceChunk("S1", "word " * 400)]
+    history = [{"role": "user", "content": "x" * 2000}] * 10
+
+    fast = optimize_context(sources, history, mode="fast")
+    deep = optimize_context(sources, history, mode="deep")
+
+    assert fast.savings.optimized_tokens < deep.savings.optimized_tokens
+    assert len(fast.history) < len(deep.history)
+    assert len(fast.sources[0].text) < len(deep.sources[0].text)
+
+
+def test_no_mode_preserves_the_historical_defaults():
+    # Callers that predate modes (the CLI, ensemble_demo) must be unaffected.
+    assert budgets_for_mode(None) == DEFAULT_BUDGETS
+
+
+def test_unknown_mode_falls_back_to_fast_not_deep():
+    """A typo'd or not-yet-known mode name should degrade to the cheap, safe
+    budget, never silently opt a caller into the expensive one."""
+    assert budgets_for_mode("turbo") == MODE_BUDGETS["fast"]
+    assert budgets_for_mode("") == MODE_BUDGETS["fast"]
+    assert budgets_for_mode("DEEP") == MODE_BUDGETS["deep"]
+
+
+def test_explicit_budget_overrides_the_mode():
+    sources = [FakeSourceChunk("S1", "word " * 400)]
+    result = optimize_context(sources, [], mode="deep", max_chars_per_source=50)
+    # Deep's budget is 500; the explicit 50 must win.
+    assert len(result.sources[0].text) <= 60
+
+
+def test_optimized_context_reports_the_mode_it_used():
+    assert optimize_context([], [], mode="deep").mode == "deep"
+    assert optimize_context([], []).mode is None
+
+
+def test_budgets_for_mode_returns_a_copy():
+    # Callers mutating the returned dict must not corrupt the module table.
+    budgets = budgets_for_mode("fast")
+    budgets["max_chars_per_source"] = 1
+    assert MODE_BUDGETS["fast"]["max_chars_per_source"] != 1

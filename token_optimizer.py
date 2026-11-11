@@ -121,31 +121,86 @@ def optimize_history(
     return bounded, report
 
 
+# Budgets the trimmer applies when the caller names a mode. Fast optimises for
+# cost and latency, Deep for answer quality, and they move in *both* directions
+# from the single fixed set these replaced -- Fast now trims harder than the old
+# 350/6/500, Deep is allowed more context than it.
+#
+# Worth knowing when tuning these: the trimmed context is built once per query
+# and then reused by every parallel bot, so a byte added here is paid bot_count
+# times over. Deep runs at MAX_PARALLEL_BOTS (8) rather than the default 4, so
+# each byte of its larger budget costs roughly twice what Fast's does. That
+# trade is deliberate -- Deep is the mode someone chose for quality -- but it
+# means Deep's budget is the expensive dial, not the free one.
+MODE_BUDGETS: Dict[str, Dict[str, int]] = {
+    "fast": {"max_chars_per_source": 250, "max_history_messages": 4, "max_chars_per_message": 400},
+    "deep": {"max_chars_per_source": 500, "max_history_messages": 8, "max_chars_per_message": 700},
+}
+
+# Used when no mode is named at all, preserving this module's original
+# standalone behaviour for any caller that doesn't know about modes.
+DEFAULT_BUDGETS: Dict[str, int] = {
+    "max_chars_per_source": 350,
+    "max_history_messages": 6,
+    "max_chars_per_message": 500,
+}
+
+
+def budgets_for_mode(mode: "str | None") -> Dict[str, int]:
+    """Context budgets for `mode`, or the historical defaults when unnamed.
+
+    An unrecognised mode deliberately falls back to Fast rather than Deep: a
+    typo'd or not-yet-known mode name should degrade to the cheap, safe budget,
+    never silently opt a caller into the expensive one.
+    """
+    if mode is None:
+        return dict(DEFAULT_BUDGETS)
+    return dict(MODE_BUDGETS.get(str(mode).strip().lower(), MODE_BUDGETS["fast"]))
+
+
 @dataclass
 class OptimizedContext:
     sources: List
     history: List[Dict[str, str]]
     savings: TokenSavingsReport
+    # Which budget set actually applied, so the caller can report or log it
+    # without re-deriving the resolution rules above.
+    mode: "str | None" = None
 
 
 def optimize_context(
     sources: Sequence,
     history: Sequence[Dict[str, str]],
     *,
-    max_chars_per_source: int = 350,
-    max_history_messages: int = 6,
-    max_chars_per_message: int = 500,
+    mode: "str | None" = None,
+    max_chars_per_source: "int | None" = None,
+    max_history_messages: "int | None" = None,
+    max_chars_per_message: "int | None" = None,
 ) -> OptimizedContext:
     """Single entry point: bound sources + history, report combined savings.
 
     Applied once per query in build_ensemble_answer (not once per bot), so
     the saving is multiplied by bot_count in practice -- every parallel bot
     call reuses the same trimmed context instead of re-sending the full one.
+
+    Budgets resolve explicit-argument first, then `mode`, then the historical
+    defaults. An explicit argument always wins so a caller can still pin one
+    dimension (a test, or a caller with a known-tiny context) without having
+    to restate the whole budget or opt out of mode handling entirely.
     """
+    budgets = budgets_for_mode(mode)
+    if max_chars_per_source is None:
+        max_chars_per_source = budgets["max_chars_per_source"]
+    if max_history_messages is None:
+        max_history_messages = budgets["max_history_messages"]
+    if max_chars_per_message is None:
+        max_chars_per_message = budgets["max_chars_per_message"]
+
     opt_sources, source_report = optimize_sources(sources, max_chars_per_source)
     opt_history, history_report = optimize_history(history, max_history_messages, max_chars_per_message)
     return OptimizedContext(
         sources=opt_sources,
         history=opt_history,
         savings=source_report + history_report,
+        mode=mode,
     )
