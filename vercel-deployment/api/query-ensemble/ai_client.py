@@ -14,6 +14,7 @@ import logging
 import math
 import os
 import queue
+import random
 import re
 import threading
 import time
@@ -123,6 +124,17 @@ KEY_DRAIN_COOLDOWN_SECONDS = int(os.environ.get("KEY_DRAIN_COOLDOWN_SECONDS", "3
 KEY_DRAIN_MAX_COOLDOWN_SECONDS = int(
     os.environ.get("KEY_DRAIN_MAX_COOLDOWN_SECONDS", "3600") or "3600"
 )
+
+# How long consecutive failures against the same key keep counting as "the
+# same streak" (see _KeyHealth.record_strike). Past this, the count resets and
+# the key starts again from the base cooldown rather than staying escalated
+# forever off the back of an outage an hour ago.
+STRIKE_WINDOW_SECONDS = int(os.environ.get("STRIKE_WINDOW_SECONDS", "900") or "900")
+
+# Ceiling on a single inter-retry nap. 2**attempt reaches 8s at MAX_RETRIES=4,
+# and these sleeps block a worker thread inside a billed function, so the cap
+# matters more than following the ideal curve.
+MAX_RETRY_SLEEP_SECONDS = float(os.environ.get("MAX_RETRY_SLEEP_SECONDS", "4") or "4")
 
 SAVE_HISTORY_DEFAULT = os.environ.get("SAVE_HISTORY", "1").strip() == "1"
 PRIVACY_REDACTION_DEFAULT = os.environ.get("PRIVACY_REDACTION", "1").strip() == "1"
@@ -430,26 +442,52 @@ def _retry_after_from(exc: Exception) -> "int | None":
         return None
 
 
-def cooldown_seconds_for(exc: Exception) -> int:
+def cooldown_seconds_for(exc: Exception, strikes: int = 1) -> int:
     """How long to sideline the key that raised `exc`.
 
-    Prefers the provider's own Retry-After, clamped into
-    [1, KEY_DRAIN_MAX_COOLDOWN_SECONDS]: a provider that asks for a 24h
-    backoff would otherwise strand a key for the rest of the day, and a 0s
-    hint would mark-and-immediately-unmark for no benefit. Falls back to the
-    fixed KEY_DRAIN_COOLDOWN_SECONDS when there's no usable header, which is
-    the behaviour every call site had before.
+    An explicit Retry-After always wins and is used as-is (clamped): the
+    provider knows its own reset window better than any backoff curve we could
+    invent, so `strikes` deliberately does NOT escalate past it -- doubling a
+    provider's stated 30s into 120s just wastes a key that was ready.
+
+    Only when there's no usable header does `strikes` matter: the fallback
+    doubles per consecutive drain within STRIKE_WINDOW_SECONDS, so a key
+    failing repeatedly for reasons we can't read stops being re-probed every
+    300s forever. Both paths clamp into [1, KEY_DRAIN_MAX_COOLDOWN_SECONDS].
     """
     retry_after = _retry_after_from(exc)
-    if retry_after is None:
-        return KEY_DRAIN_COOLDOWN_SECONDS
-    try:
-        seconds = int(float(retry_after))
-    except (TypeError, ValueError):
-        # Some SDKs expose retry_after as a timedelta or an opaque object.
-        # Fall back rather than guessing at its units.
-        return KEY_DRAIN_COOLDOWN_SECONDS
-    return max(1, min(seconds, KEY_DRAIN_MAX_COOLDOWN_SECONDS))
+    if retry_after is not None:
+        try:
+            seconds = int(float(retry_after))
+        except (TypeError, ValueError):
+            # Some SDKs expose retry_after as a timedelta or an opaque object.
+            # Fall through to the strike-based fallback rather than guessing
+            # at its units.
+            pass
+        else:
+            return max(1, min(seconds, KEY_DRAIN_MAX_COOLDOWN_SECONDS))
+
+    escalated = KEY_DRAIN_COOLDOWN_SECONDS * (2 ** max(0, strikes - 1))
+    return max(1, min(escalated, KEY_DRAIN_MAX_COOLDOWN_SECONDS))
+
+
+def _retry_sleep(attempt: int, max_attempts: int = MAX_RETRIES) -> None:
+    """Back off between provider retries -- but never after the final one.
+
+    Every retry loop here used to sleep unconditionally, including on the last
+    attempt, so an exhausted provider call napped a full 2**(MAX_RETRIES-1)
+    seconds (8s by default) and then immediately raised. In a serverless
+    function that is billed wall-clock spent achieving nothing, on every
+    failing call.
+
+    Jittered because the ensemble fans several bots out at once: identical
+    deterministic backoffs make them all wake on the same tick and hit an
+    already-struggling provider as a thundering herd.
+    """
+    if attempt >= max_attempts - 1:
+        return
+    delay = min(2.0**attempt, MAX_RETRY_SLEEP_SECONDS)
+    time.sleep(delay * (0.5 + random.random() * 0.5))
 
 
 # ---- Key-health circuit breaker --------------------------------------
@@ -472,6 +510,7 @@ def _key_fingerprint(provider_name: str, api_key: str) -> str:
 class _InMemoryKeyHealth:
     def __init__(self) -> None:
         self._drained_until: Dict[str, float] = {}
+        self._strikes: Dict[str, Tuple[int, float]] = {}
         self._lock = threading.Lock()
 
     def is_drained(self, fingerprint: str) -> bool:
@@ -487,6 +526,26 @@ class _InMemoryKeyHealth:
     def mark_drained(self, fingerprint: str, cooldown_seconds: int) -> None:
         with self._lock:
             self._drained_until[fingerprint] = time.time() + cooldown_seconds
+
+    def record_strike(self, fingerprint: str, window_seconds: int = STRIKE_WINDOW_SECONDS) -> int:
+        """Count consecutive failures, returning the new streak length.
+
+        The streak expires rather than accumulating forever, so a key that
+        misbehaved during an outage an hour ago starts from the base cooldown
+        again instead of staying permanently escalated.
+        """
+        with self._lock:
+            count, expires_at = self._strikes.get(fingerprint, (0, 0.0))
+            now = time.time()
+            if now >= expires_at:
+                count = 0
+            count += 1
+            self._strikes[fingerprint] = (count, now + window_seconds)
+            return count
+
+    def clear_strikes(self, fingerprint: str) -> None:
+        with self._lock:
+            self._strikes.pop(fingerprint, None)
 
 
 class _RedisKeyHealth:
@@ -522,6 +581,27 @@ class _RedisKeyHealth:
             self._command("SET", fingerprint, "1", "EX", max(1, int(cooldown_seconds)))
         except Exception as exc:
             logger.warning("Key-health Redis write failed (drain mark lost): %s", exc)
+
+    def record_strike(self, fingerprint: str, window_seconds: int = STRIKE_WINDOW_SECONDS) -> int:
+        # INCR + EXPIRE-on-first so the streak is shared across every
+        # serverless instance, and expires on its own rather than needing a
+        # sweep. Fails closed at 1 (the base cooldown): an unreachable Redis
+        # should degrade to the old flat behaviour, never to a maximal one.
+        try:
+            counter = f"{fingerprint}:strikes"
+            count = int(self._command("INCR", counter) or 1)
+            if count == 1:
+                self._command("EXPIRE", counter, max(1, int(window_seconds)))
+            return count
+        except Exception as exc:
+            logger.warning("Key-health Redis strike failed, assuming first strike: %s", exc)
+            return 1
+
+    def clear_strikes(self, fingerprint: str) -> None:
+        try:
+            self._command("DEL", f"{fingerprint}:strikes")
+        except Exception as exc:
+            logger.warning("Key-health Redis strike reset failed: %s", exc)
 
 
 def _build_key_health_backend() -> "_InMemoryKeyHealth | _RedisKeyHealth":
@@ -586,6 +666,28 @@ class RoundRobinKeys:
     def mark_drained(self, key: str, cooldown_seconds: int = KEY_DRAIN_COOLDOWN_SECONDS) -> None:
         if self._provider_name:
             _KEY_HEALTH.mark_drained(_key_fingerprint(self._provider_name, key), cooldown_seconds)
+
+    def mark_drained_for(self, key: str, exc: Exception) -> int:
+        """Sideline `key` for however long `exc` implies. Returns the cooldown.
+
+        Counts the failure as a strike first, so a key that keeps failing
+        without a readable Retry-After backs off further each time instead of
+        being re-probed on the same flat 300s cycle forever.
+
+        Deliberately no counterpart on the success path: clearing strikes
+        after every successful call would add a Redis round-trip to the hot
+        path to save an occasional over-long cooldown. The streak expires on
+        its own after STRIKE_WINDOW_SECONDS instead, and escalation only
+        applies when the provider gave us no Retry-After to honour -- so the
+        common, well-behaved 429 is unaffected either way.
+        """
+        if not self._provider_name:
+            return 0
+        fingerprint = _key_fingerprint(self._provider_name, key)
+        strikes = _KEY_HEALTH.record_strike(fingerprint)
+        cooldown = cooldown_seconds_for(exc, strikes=strikes)
+        _KEY_HEALTH.mark_drained(fingerprint, cooldown)
+        return cooldown
 
     def size(self) -> int:
         return len(self._keys)
@@ -943,19 +1045,19 @@ class OpenAIProvider:
                 last_error = RuntimeError("Empty response from OpenAI-compatible provider")
             except RateLimitError as exc:
                 last_error = exc
-                self._keys.mark_drained(key, cooldown_seconds_for(exc))
+                self._keys.mark_drained_for(key, exc)
                 logger.warning(
                     "%s attempt %d/%d failed (key marked drained): %s", self.name, attempt + 1, MAX_RETRIES, exc
                 )
-                time.sleep(2**attempt)
+                _retry_sleep(attempt)
             except (APITimeoutError, APIError) as exc:
                 last_error = exc
                 logger.warning("%s attempt %d/%d failed: %s", self.name, attempt + 1, MAX_RETRIES, exc)
-                time.sleep(2**attempt)
+                _retry_sleep(attempt)
             except Exception as exc:
                 last_error = exc
                 logger.warning("%s attempt %d/%d failed: %s", self.name, attempt + 1, MAX_RETRIES, exc)
-                time.sleep(2**attempt)
+                _retry_sleep(attempt)
         logger.error("%s call failed after %d retries: %s", self.name, MAX_RETRIES, last_error)
         raise RuntimeError(f"{self.name} call failed after retries: {last_error}")
 
@@ -1084,9 +1186,9 @@ class GeminiProvider:
                     # Quota or auth errors can vary by model; try next model quickly.
                     if "HTTP 429" in str(exc) or "HTTP 401" in str(exc) or "HTTP 403" in str(exc):
                         if "HTTP 429" in str(exc):
-                            self._keys.mark_drained(key, cooldown_seconds_for(exc))
+                            self._keys.mark_drained_for(key, exc)
                         break
-                    time.sleep(2**attempt)
+                    _retry_sleep(attempt)
         logger.error("%s call failed after retries: %s", self.name, last_error)
         raise RuntimeError(f"{self.name} call failed after retries: {last_error}")
 
@@ -1141,9 +1243,9 @@ class MistralProvider:
             except Exception as exc:
                 last_error = exc
                 if "HTTP 429" in str(exc):
-                    self._keys.mark_drained(key, cooldown_seconds_for(exc))
+                    self._keys.mark_drained_for(key, exc)
                 logger.warning("%s attempt %d/%d failed: %s", self.name, attempt + 1, MAX_RETRIES, exc)
-                time.sleep(2**attempt)
+                _retry_sleep(attempt)
         logger.error("%s call failed after retries: %s", self.name, last_error)
         raise RuntimeError(f"{self.name} call failed after retries: {last_error}")
 

@@ -23,11 +23,14 @@ from ai_client import (
     GenerationConfig,
     KEY_DRAIN_COOLDOWN_SECONDS,
     KEY_DRAIN_MAX_COOLDOWN_SECONDS,
+    MAX_RETRY_SLEEP_SECONDS,
     ProviderHTTPError,
     RoundRobinKeys,
     SourceChunk,
     SourceIndex,
+    _InMemoryKeyHealth,
     _compute_idf,
+    _retry_sleep,
     _term_frequencies,
     _tiered_keys,
     bias_score,
@@ -608,3 +611,92 @@ def test_a_short_provider_cooldown_skips_then_restores_the_key():
     assert rr.next() == "b"
     time.sleep(1.05)
     assert {rr.next(), rr.next()} == {"a", "b"}
+
+
+# ---------------------------------------------------------------------------
+# Strike-escalated cooldowns and retry backoff
+# ---------------------------------------------------------------------------
+
+
+def test_cooldown_escalates_on_repeat_strikes_without_a_retry_after():
+    base = KEY_DRAIN_COOLDOWN_SECONDS
+    exc = ProviderHTTPError(429, "slow down")
+    assert cooldown_seconds_for(exc, strikes=1) == base
+    assert cooldown_seconds_for(exc, strikes=2) == base * 2
+    assert cooldown_seconds_for(exc, strikes=3) == base * 4
+
+
+def test_cooldown_escalation_is_capped():
+    exc = ProviderHTTPError(429, "slow down")
+    assert cooldown_seconds_for(exc, strikes=50) == KEY_DRAIN_MAX_COOLDOWN_SECONDS
+
+
+def test_explicit_retry_after_is_not_escalated_by_strikes():
+    """The provider's own reset window beats any curve we'd invent -- doubling
+    a stated 30s into 120s just wastes a key that was ready to serve."""
+    exc = ProviderHTTPError(429, "slow down", retry_after=30)
+    assert cooldown_seconds_for(exc, strikes=1) == 30
+    assert cooldown_seconds_for(exc, strikes=5) == 30
+
+
+def test_record_strike_counts_consecutive_failures():
+    health = _InMemoryKeyHealth()
+    assert health.record_strike("fp-a") == 1
+    assert health.record_strike("fp-a") == 2
+    assert health.record_strike("fp-a") == 3
+    # Tracked per fingerprint, so one bad key doesn't penalise its siblings.
+    assert health.record_strike("fp-b") == 1
+
+
+def test_record_strike_streak_expires():
+    health = _InMemoryKeyHealth()
+    assert health.record_strike("fp", window_seconds=0) == 1
+    time.sleep(0.01)
+    # Window elapsed, so this is a fresh streak rather than strike 2 -- a key
+    # that misbehaved during an outage long ago starts from the base cooldown.
+    assert health.record_strike("fp", window_seconds=0) == 1
+
+
+def test_clear_strikes_resets_the_streak():
+    health = _InMemoryKeyHealth()
+    health.record_strike("fp")
+    health.record_strike("fp")
+    health.clear_strikes("fp")
+    assert health.record_strike("fp") == 1
+
+
+def test_mark_drained_for_escalates_the_same_key_across_calls():
+    rr = RoundRobinKeys(["a", "b"], provider_name="test-provider-escalation")
+    first = rr.mark_drained_for("a", ProviderHTTPError(429, "no header"))
+    second = rr.mark_drained_for("a", ProviderHTTPError(429, "no header"))
+    assert second == first * 2
+
+
+def test_mark_drained_for_is_a_noop_without_a_provider_name():
+    # Drain tracking is disabled entirely when there's no provider to scope
+    # the fingerprint to; it must not blow up.
+    rr = RoundRobinKeys(["a", "b"])
+    assert rr.mark_drained_for("a", ProviderHTTPError(429, "x")) == 0
+    assert rr.next() == "a"
+
+
+def test_retry_sleep_does_not_sleep_after_the_final_attempt():
+    """The loops used to nap 2**(MAX_RETRIES-1) == 8s and then immediately
+    raise -- billed wall-clock buying nothing, on every exhausted call."""
+    started = time.monotonic()
+    _retry_sleep(attempt=3, max_attempts=4)
+    assert time.monotonic() - started < 0.05
+
+
+def test_retry_sleep_backs_off_on_non_final_attempts():
+    started = time.monotonic()
+    _retry_sleep(attempt=0, max_attempts=4)
+    elapsed = time.monotonic() - started
+    # Jittered to 50-100% of the 1s base, so assert the band, not a point.
+    assert 0.4 <= elapsed <= 1.2
+
+
+def test_retry_sleep_is_capped():
+    started = time.monotonic()
+    _retry_sleep(attempt=10, max_attempts=50)
+    assert time.monotonic() - started <= MAX_RETRY_SLEEP_SECONDS + 0.3
