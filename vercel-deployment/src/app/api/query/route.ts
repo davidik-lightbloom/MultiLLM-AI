@@ -67,7 +67,18 @@ const PYTHON_ENSEMBLE_URL = process.env.PYTHON_ENSEMBLE_INTERNAL_URL || "http://
 // the UI alone, since the UI toggle is trivially bypassable.
 const DEEP_REVIEW_PLANS = new Set(["pro", "enterprise"]);
 
-async function callPythonEnsemble(prompt: string, options: any = {}, requestId?: string) {
+/** The ensemble's routing decision, mirrored from its x-multillm-decision
+ * header so it survives into logs that record headers but never bodies. */
+export interface EnsembleResult {
+  result: any;
+  decision: string | null;
+}
+
+async function callPythonEnsemble(
+  prompt: string,
+  options: any = {},
+  requestId?: string
+): Promise<EnsembleResult | null> {
   try {
     const response = await fetch(`${PYTHON_ENSEMBLE_URL}/api/query`, {
       method: "POST",
@@ -84,7 +95,17 @@ async function callPythonEnsemble(prompt: string, options: any = {}, requestId?:
       throw new Error(`Python ensemble returned ${response.status}`);
     }
 
-    return await response.json();
+    // Returned alongside the body rather than discarded: the header is the
+    // only form of the routing decision that reaches an access log.
+    //
+    // Read defensively. This is observability metadata, and no failure to
+    // obtain it may be allowed to fail the query itself -- reading it
+    // unguarded threw on any response without a spec-complete headers object
+    // and turned a perfectly good ensemble answer into a 503.
+    return {
+      result: await response.json(),
+      decision: response.headers?.get?.("x-multillm-decision") ?? null,
+    };
   } catch (error) {
     console.warn("Python ensemble unavailable, falling back to mock:", error);
     return null;
@@ -327,8 +348,8 @@ export async function POST(req: NextRequest) {
   // is worse than a clear, retryable error -- they'd have no way to tell the
   // difference. lib/multi-llm.ts is kept only for the GET health/model-list
   // fallback below, which doesn't fabricate a query result.
-  const pythonResult = await callPythonEnsemble(prompt, options, requestId);
-  if (!pythonResult) {
+  const ensembleResponse = await callPythonEnsemble(prompt, options, requestId);
+  if (!ensembleResponse) {
     if (userId) recordQueryError(userId, "ensemble_unavailable").catch(() => {});
     return NextResponse.json(
       {
@@ -339,6 +360,8 @@ export async function POST(req: NextRequest) {
       { status: 503, headers: { "Retry-After": "30", "x-request-id": requestId } }
     );
   }
+
+  const { result: pythonResult, decision: ensembleDecision } = ensembleResponse;
 
   const answer: string = pythonResult.answer;
   const metrics: any = {
@@ -409,7 +432,12 @@ export async function POST(req: NextRequest) {
       // healthy one instead of only ever seeing whichever providers survived.
       provider_failures: pythonResult.provider_failures || [],
     },
-    { headers: { "x-request-id": requestId } }
+    {
+      headers: {
+        "x-request-id": requestId,
+        ...(ensembleDecision ? { "x-multillm-decision": ensembleDecision } : {}),
+      },
+    }
   );
 }
 
@@ -524,12 +552,18 @@ async function handleStreamingQuery(params: {
     },
   });
 
+  // Copied from the upstream SSE response rather than recomputed: the
+  // ensemble is the only thing that knows how it actually routed, and on this
+  // path the body is a token stream that no log will ever parse.
+  const upstreamDecision = upstream.headers?.get?.("x-multillm-decision") ?? null;
+
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
       "x-request-id": requestId,
+      ...(upstreamDecision ? { "x-multillm-decision": upstreamDecision } : {}),
     },
   });
 }

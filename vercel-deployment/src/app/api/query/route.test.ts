@@ -193,6 +193,54 @@ describe("POST /api/query", () => {
     expect(mocks.consumeCredits).not.toHaveBeenCalled();
   });
 
+  it("forwards the ensemble's x-multillm-decision header to the caller", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        headers: new Headers({ "x-multillm-decision": "mode=fast; bots=2; category=code" }),
+        json: async () => ({
+          answer: "The answer.",
+          candidates: [],
+          sources: [],
+          metrics: { top_score: 0.9, latency_ms: 10 },
+          providers_used: [],
+        }),
+      })
+    );
+
+    const res = await POST(postRequest({ prompt: "why am I getting this traceback" }));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-multillm-decision")).toBe("mode=fast; bots=2; category=code");
+  });
+
+  it("answers normally when the ensemble response carries no headers at all", async () => {
+    // Regression guard: reading the header unguarded threw on any response
+    // without a spec-complete headers object, turning a perfectly good
+    // ensemble answer into a 503. Observability metadata must never be able
+    // to fail the query.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          answer: "The answer.",
+          candidates: [],
+          sources: [],
+          metrics: { top_score: 0.9, latency_ms: 10 },
+          providers_used: [],
+        }),
+      })
+    );
+
+    const res = await POST(postRequest({ prompt: "hello" }));
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).answer).toBe("The answer.");
+    expect(res.headers.get("x-multillm-decision")).toBeNull();
+  });
+
   it("suggests signing up when the anonymous global daily cap is hit", async () => {
     mocks.checkRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 3600, reason: "anon_daily_cap" });
     vi.stubGlobal("fetch", vi.fn());
@@ -239,10 +287,13 @@ describe("POST /api/query", () => {
   });
 
   describe("stream: true (Feature 2)", () => {
-    function sseResponse(events: Record<string, unknown>[]) {
+    function sseResponse(events: Record<string, unknown>[], headers?: Record<string, string>) {
       const body = events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
       return {
         ok: true,
+        // Omitted entirely when not supplied, so the other callers keep
+        // exercising the "upstream sent no headers at all" path.
+        ...(headers ? { headers: new Headers(headers) } : {}),
         body: new ReadableStream({
           start(controller) {
             controller.enqueue(new TextEncoder().encode(body));
@@ -270,6 +321,38 @@ describe("POST /api/query", () => {
       const text = await res.text();
       expect(text).toContain('"stage":"synthesizing"');
       expect(text).toContain("Streamed answer.");
+    });
+
+    it("copies the ensemble's x-multillm-decision header onto the stream", async () => {
+      // On this path the body is a token stream, so the header is the only
+      // place a log can learn how the query was routed.
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          sseResponse([{ event: "done", answer: "a", candidates: [], sources: [], metrics: {} }], {
+            "x-multillm-decision": "mode=fast; bots=4",
+          })
+        )
+      );
+
+      const res = await POST(postRequest({ prompt: "hello", stream: true }));
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-multillm-decision")).toBe("mode=fast; bots=4");
+    });
+
+    it("still streams when the ensemble sends no decision header", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(
+          sseResponse([{ event: "done", answer: "a", candidates: [], sources: [], metrics: {} }])
+        )
+      );
+
+      const res = await POST(postRequest({ prompt: "hello", stream: true }));
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-multillm-decision")).toBeNull();
     });
 
     it("records query history and API-key usage from the final 'done' event once the stream ends", async () => {

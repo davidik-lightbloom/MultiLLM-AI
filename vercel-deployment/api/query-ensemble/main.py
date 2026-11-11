@@ -21,7 +21,7 @@ import time
 import uuid
 
 import sentry_sdk
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
@@ -273,7 +273,7 @@ def _resolve_request_providers(request: "QueryRequest"):
 
 
 @app.post("/api/query", response_model=QueryResponse)
-async def query_ensemble(request: QueryRequest, http_request: Request):
+async def query_ensemble(request: QueryRequest, http_request: Request, response: Response):
     request_id = getattr(http_request.state, "request_id", None) or str(uuid.uuid4())
     request_providers = _resolve_request_providers(request)
 
@@ -342,6 +342,16 @@ async def query_ensemble(request: QueryRequest, http_request: Request):
 
         classification = classify_prompt(refined_prompt)
 
+        # Set on the injected Response rather than returning a JSONResponse:
+        # FastAPI merges these headers into the serialised QueryResponse, so
+        # the handler keeps its response_model validation.
+        response.headers["x-multillm-decision"] = _decision_header(
+            mode,
+            bot_count,
+            routing={"category": classification.category, "confidence": classification.confidence},
+            providers_used=providers_used,
+        )
+
         return QueryResponse(
             answer=answer,
             candidates=[
@@ -384,6 +394,48 @@ async def query_ensemble(request: QueryRequest, http_request: Request):
         logger.error("request %s failed: %s", request_id, e)
         sentry_sdk.capture_exception(e)
         raise HTTPException(status_code=500, detail=f"{e} (request_id={request_id})")
+
+
+# The routing decision already rides in the JSON body's `routing` field, but a
+# body is not always inspectable: the SSE path's body is a token stream, and
+# proxy/CDN/access logs routinely record headers and nothing else. Mirroring
+# the decision into a response header makes "why did this query fan out the
+# way it did" answerable from a log line, which is what debugging a bad route
+# in production actually looks like.
+#
+# Header values must stay single-line US-ASCII, so every interpolated value is
+# sanitised; provider names are joined with "+" rather than "," so the value
+# can't be mistaken for a comma-separated header list.
+def _header_safe(value: Any) -> str:
+    cleaned = "".join(ch for ch in str(value) if 32 <= ord(ch) < 127 and ch not in ";,")
+    return cleaned.strip() or "?"
+
+
+def _decision_header(
+    mode: str,
+    bot_count: int,
+    routing: Optional[Dict[str, Any]] = None,
+    providers_used: Optional[List[str]] = None,
+) -> str:
+    """Build the x-multillm-decision value.
+
+    `routing` is omitted on the streaming path: classification happens inside
+    the ensemble, on the *refined* prompt, and the header has to be written
+    before the first byte of the stream. Rather than classify the raw prompt
+    here and risk a header that contradicts the body, the stream's header
+    carries only what is genuinely settled up front (mode, bot_count) and the
+    full decision stays in the final "done" event's `routing`.
+    """
+    parts = [f"mode={_header_safe(mode)}", f"bots={int(bot_count)}"]
+    if routing:
+        parts.append(f"category={_header_safe(routing.get('category', '?'))}")
+        try:
+            parts.append(f"confidence={float(routing.get('confidence', 0)):.2f}")
+        except (TypeError, ValueError):
+            parts.append("confidence=?")
+    if providers_used:
+        parts.append("providers=" + "+".join(_header_safe(p) for p in providers_used))
+    return "; ".join(parts)
 
 
 def _candidate_to_dict(c: Any) -> Dict[str, Any]:
@@ -499,7 +551,11 @@ async def query_ensemble_stream(request: QueryRequest, http_request: Request):
     return StreamingResponse(
         event_source(),
         media_type="text/event-stream",
-        headers={"x-request-id": request_id, "Cache-Control": "no-cache, no-transform"},
+        headers={
+            "x-request-id": request_id,
+            "Cache-Control": "no-cache, no-transform",
+            "x-multillm-decision": _decision_header(mode, bot_count),
+        },
     )
 
 

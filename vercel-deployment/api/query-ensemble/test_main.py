@@ -278,3 +278,90 @@ def test_query_endpoint_deep_mode_with_explicit_deep_review_still_works(monkeypa
     assert captured["deep_review"] is True
     assert captured["bot_count"] == main.MAX_PARALLEL_BOTS
     assert resp.json()["routing"]["mode"] == "deep"
+
+
+# ---------------------------------------------------------------------------
+# x-multillm-decision response header
+# ---------------------------------------------------------------------------
+
+
+def _fake_provider():
+    return type("FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1})()
+
+
+def test_query_endpoint_sets_the_decision_header(monkeypatch):
+    """The routing decision rides in the body already, but a header survives
+    into proxy/CDN/access logs that never record a body."""
+    monkeypatch.setattr(main, "build_ensemble_answer", lambda **kw: ("answer", [], {}, None))
+    monkeypatch.setattr(main, "providers", [_fake_provider()])
+    client = TestClient(main.app)
+
+    resp = client.post(
+        "/api/query",
+        json={"prompt": "why am I getting this traceback", "bot_count": 3},
+        headers=AUTH_HEADERS,
+    )
+
+    assert resp.status_code == 200
+    decision = resp.headers["x-multillm-decision"]
+    assert "mode=fast" in decision
+    assert "bots=3" in decision
+    assert "category=" in decision
+    assert "confidence=" in decision
+    # Must agree with the body rather than drifting from it.
+    assert f"category={resp.json()['routing']['category']}" in decision
+
+
+def test_decision_header_reports_deep_mode_and_its_raised_bot_count(monkeypatch):
+    monkeypatch.setattr(main, "build_ensemble_answer", lambda **kw: ("answer", [], {}, None))
+    monkeypatch.setattr(main, "providers", [_fake_provider()])
+    client = TestClient(main.app)
+
+    resp = client.post("/api/query", json={"prompt": "hello", "mode": "deep"}, headers=AUTH_HEADERS)
+
+    assert resp.status_code == 200
+    decision = resp.headers["x-multillm-decision"]
+    assert "mode=deep" in decision
+    assert f"bots={main.MAX_PARALLEL_BOTS}" in decision
+
+
+def test_stream_endpoint_sets_the_decision_header(monkeypatch):
+    """The streaming body is a token stream, so the header is the only place
+    a log can learn how the query was routed."""
+    monkeypatch.setattr(main, "build_ensemble_answer_stream", lambda **kw: iter(()))
+    monkeypatch.setattr(main, "providers", [_fake_provider()])
+    client = TestClient(main.app)
+
+    with client.stream(
+        "POST", "/api/query/stream", json={"prompt": "hello", "bot_count": 4}, headers=AUTH_HEADERS
+    ) as resp:
+        assert resp.status_code == 200
+        decision = resp.headers["x-multillm-decision"]
+
+    assert "mode=fast" in decision
+    assert "bots=4" in decision
+    # Classification happens inside the ensemble on the *refined* prompt,
+    # after the header is already written -- so the stream header carries only
+    # what's settled up front rather than a guess that could contradict the
+    # final "done" event's routing.
+    assert "category=" not in decision
+
+
+def test_decision_header_is_single_line_ascii():
+    # Header values must not carry control characters or stray separators, or
+    # a provider name with a newline in it could split the response headers.
+    value = main._decision_header(
+        "fast",
+        2,
+        routing={"category": "co;de\nX", "confidence": 0.6},
+        providers_used=["Google Gemini", "Local,TinyGPT"],
+    )
+    assert "\n" not in value and "\r" not in value
+    assert all(32 <= ord(ch) < 127 for ch in value)
+    assert "providers=Google Gemini+LocalTinyGPT" in value
+    assert "category=codeX" in value
+
+
+def test_decision_header_survives_a_non_numeric_confidence():
+    value = main._decision_header("fast", 2, routing={"category": "code", "confidence": None})
+    assert "confidence=?" in value
