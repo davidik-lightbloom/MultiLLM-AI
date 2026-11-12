@@ -19,6 +19,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ai_client import (
+    CANDIDATE_DEDUP_SIMILARITY,
     Candidate,
     GenerationConfig,
     KEY_DRAIN_COOLDOWN_SECONDS,
@@ -36,8 +37,10 @@ from ai_client import (
     _tiered_keys,
     bias_score,
     build_ensemble_answer,
+    candidate_similarity,
     clarity_score,
     cooldown_seconds_for,
+    dedupe_candidates,
     detect_sensitive_hits,
     healthy_providers,
     is_provider_tripped,
@@ -780,3 +783,110 @@ def test_healthy_providers_never_returns_empty():
 
 def test_healthy_providers_passes_through_an_empty_list():
     assert healthy_providers([]) == []
+
+
+# ---------------------------------------------------------------------------
+# Candidate deduplication before synthesis
+# ---------------------------------------------------------------------------
+
+
+def _candidate(text: str, score: float = 0.5, provider_index: int = 0) -> Candidate:
+    return Candidate(
+        bot_name="bot",
+        provider_name="Fake",
+        provider_index=provider_index,
+        text=text,
+        source_score=score,
+        bias_score=score,
+        clarity_score=score,
+        total_score=score,
+    )
+
+
+def test_candidate_similarity_is_one_for_identical_text():
+    assert candidate_similarity("the ensemble merges answers", "the ensemble merges answers") == 1.0
+
+
+def test_candidate_similarity_is_zero_for_disjoint_text():
+    assert candidate_similarity("quantum entanglement physics", "gardening tomatoes soil") == 0.0
+
+
+def test_candidate_similarity_handles_empty_text():
+    assert candidate_similarity("", "") == 1.0
+    assert candidate_similarity("", "some real answer") == 0.0
+
+
+def test_dedupe_drops_a_near_duplicate_in_favour_of_a_distinct_answer():
+    best = _candidate("the ensemble merges candidate answers using source support", 0.9)
+    dupe = _candidate("the ensemble merges candidate answers using source support", 0.8)
+    other = _candidate("retrieval grounds every claim in a local knowledge chunk", 0.7)
+
+    kept = dedupe_candidates([best, dupe, other], limit=3)
+
+    assert len(kept) == 2
+    assert kept[0] is best
+    # The duplicate's slot went to the genuinely different answer, and the
+    # higher-scored original is the one that survived.
+    assert kept[1] is other
+    assert dupe not in kept
+
+
+def test_dedupe_keeps_candidates_that_merely_agree():
+    """Two models reaching the same conclusion in different words is real
+    corroboration the synthesiser should see -- only near-verbatim repeats
+    should collapse."""
+    a = _candidate("Postgres is the better choice here because it handles concurrent writes well", 0.9)
+    b = _candidate("I would pick Postgres, since its concurrency story is stronger for this workload", 0.8)
+
+    assert len(dedupe_candidates([a, b], limit=3)) == 2
+
+
+def test_dedupe_respects_the_limit():
+    topics = [
+        "retrieval grounds claims in local knowledge chunks",
+        "parallel bots reduce single model bias considerably",
+        "scoring weighs clarity against source support",
+        "streaming synthesis improves perceived latency",
+        "routing narrows which providers answer",
+        "caching avoids repeating identical provider work",
+    ]
+    candidates = [_candidate(t, 0.9 - i / 10) for i, t in enumerate(topics)]
+    assert len(dedupe_candidates(candidates, limit=3)) == 3
+
+
+def test_dedupe_always_returns_at_least_one_candidate():
+    # Everything collapsing into a single cluster must still leave the best
+    # one to synthesise, not nothing.
+    same = [_candidate("identical answer text here", 0.9 - i / 100) for i in range(5)]
+    kept = dedupe_candidates(same, limit=3)
+    assert len(kept) == 1
+    assert kept[0] is same[0]
+
+
+def test_dedupe_of_empty_input_is_empty():
+    assert dedupe_candidates([], limit=3) == []
+
+
+def test_dedupe_threshold_of_one_keeps_everything():
+    # The documented escape hatch for disabling deduplication.
+    same = [_candidate("identical answer text here", 0.9), _candidate("identical answer text here", 0.8)]
+    assert len(dedupe_candidates(same, limit=3, threshold=1.0)) == 1
+
+
+def test_dedupe_keeps_answers_that_differ_only_by_a_single_digit():
+    """Regression: ai_client's TOKEN_RE requires 2+ characters, so "the answer
+    is 5" and "the answer is 9" tokenized identically and were deduplicated as
+    the same answer -- silently hiding exactly the conflict the synthesis
+    prompt asks the model to explain. For a math-routed query the number is
+    often the entire substance of the answer."""
+    five = _candidate("The answer is 5", 0.9)
+    nine = _candidate("The answer is 9", 0.8)
+
+    assert candidate_similarity(five.text, nine.text) < CANDIDATE_DEDUP_SIMILARITY
+    assert len(dedupe_candidates([five, nine], limit=3)) == 2
+
+
+def test_dedupe_keeps_short_symbolic_answers_that_disagree():
+    # "x = 3" / "x = 8" tokenized to two empty sets, which compared equal.
+    a, b = _candidate("x = 3", 0.9), _candidate("x = 8", 0.8)
+    assert len(dedupe_candidates([a, b], limit=3)) == 2

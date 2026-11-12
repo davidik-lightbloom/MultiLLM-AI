@@ -136,6 +136,15 @@ STRIKE_WINDOW_SECONDS = int(os.environ.get("STRIKE_WINDOW_SECONDS", "900") or "9
 # matters more than following the ideal curve.
 MAX_RETRY_SLEEP_SECONDS = float(os.environ.get("MAX_RETRY_SLEEP_SECONDS", "4") or "4")
 
+# Token-set overlap at or above which two candidate answers are treated as the
+# same answer for synthesis purposes. Tuned high on purpose: two models
+# independently reaching the same conclusion in different words is real
+# corroboration worth showing the synthesiser, so only near-verbatim repeats
+# should collapse. Set to 1.0 to effectively disable deduplication.
+CANDIDATE_DEDUP_SIMILARITY = float(
+    os.environ.get("CANDIDATE_DEDUP_SIMILARITY", "0.85") or "0.85"
+)
+
 SAVE_HISTORY_DEFAULT = os.environ.get("SAVE_HISTORY", "1").strip() == "1"
 PRIVACY_REDACTION_DEFAULT = os.environ.get("PRIVACY_REDACTION", "1").strip() == "1"
 
@@ -2071,6 +2080,70 @@ def _route_for_query(
     return decision
 
 
+# Like TOKEN_RE but without its 2-character minimum. That minimum is correct
+# for retrieval scoring -- a lone letter carries no topical signal -- but
+# actively wrong for comparing two answers: it makes "the answer is 5" and
+# "the answer is 9" tokenize identically, so two bots returning *different
+# numeric answers* would be deduplicated as the same answer and the
+# synthesiser would never see the conflict it is explicitly asked to explain.
+# For a math-routed query the number is frequently the entire substance.
+_SIMILARITY_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
+
+
+def _similarity_tokens(text: str) -> List[str]:
+    words = [w.lower() for w in _SIMILARITY_TOKEN_RE.findall(text or "")]
+    return [w for w in words if w not in STOPWORDS]
+
+
+def candidate_similarity(a: str, b: str) -> float:
+    """Jaccard overlap of two answers' token sets, 0.0-1.0.
+
+    Deliberately the same cheap token-set approach source_support_score
+    already uses rather than an embedding call -- this runs on the hot path
+    between bots finishing and synthesis starting, so it must never add
+    latency or cost of its own to a step whose whole purpose is to remove
+    some. It uses _similarity_tokens rather than tokenize() for the
+    single-character reason documented above.
+    """
+    tokens_a, tokens_b = set(_similarity_tokens(a)), set(_similarity_tokens(b))
+    if not tokens_a or not tokens_b:
+        # Two empty answers are "identical" (either is as good as the other);
+        # one empty against one real answer shares nothing.
+        return 1.0 if tokens_a == tokens_b else 0.0
+    return len(tokens_a & tokens_b) / len(tokens_a | tokens_b)
+
+
+def dedupe_candidates(
+    candidates: Sequence[Candidate],
+    limit: int = 3,
+    threshold: float = CANDIDATE_DEDUP_SIMILARITY,
+) -> List[Candidate]:
+    """Up to `limit` mutually-distinct candidates, best-scored first.
+
+    Candidates arrive already sorted by score, so walking in that order and
+    skipping any that closely repeats one already kept means a near-duplicate
+    always loses to the higher-scored original -- and its slot goes to the
+    next genuinely different answer rather than being spent on a copy.
+
+    This is worth more than the input tokens it saves. The synthesis prompt
+    asks the model to merge candidates and explain where they conflict, so
+    agreement between candidates is precisely the signal it's told to weigh.
+    Handing it the same answer twice doesn't just cost tokens, it manufactures
+    corroboration that was never there.
+
+    Always returns at least one candidate for a non-empty input: the first one
+    has nothing to compare against, so it is always kept.
+    """
+    kept: List[Candidate] = []
+    for candidate in candidates:
+        if len(kept) >= limit:
+            break
+        if any(candidate_similarity(candidate.text, k.text) >= threshold for k in kept):
+            continue
+        kept.append(candidate)
+    return kept
+
+
 def synthesize_answer(
     successful: Sequence[Candidate],
     routed_providers: Sequence[ChatProvider],
@@ -2097,7 +2170,10 @@ def synthesize_answer(
     "redacted", "text": ...} -- identical to what build_ensemble_answer_stream
     yielded inline before this was extracted.
     """
-    top_candidates = successful[:3]
+    # Was successful[:3]. Near-identical candidates now collapse, so a slot
+    # goes to the next genuinely different answer instead of a copy -- see
+    # dedupe_candidates for why that matters to the merge, not just the bill.
+    top_candidates = dedupe_candidates(successful, limit=3)
     synthesis_provider = routed_providers[top_candidates[0].provider_index]
     for candidate in top_candidates:
         provider = routed_providers[candidate.provider_index]
