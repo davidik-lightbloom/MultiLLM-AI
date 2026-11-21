@@ -8,6 +8,7 @@ const COLUMNS: { title: string; links: { href: string; label: string; external?:
     title: "Product",
     links: [
       { href: "/#try-it", label: "Try it" },
+      { href: "/tools", label: "Tools" },
       { href: "/pricing", label: "Pricing" },
       { href: "/dashboard", label: "Dashboard" },
     ],

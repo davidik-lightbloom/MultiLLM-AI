@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 
 const NAV_LINKS = [
+  { href: "/tools", label: "Tools" },
   { href: "/docs", label: "Docs" },
   { href: "/pricing", label: "Pricing" },
 ];
@@ -56,7 +57,10 @@ export default function Header() {
               Demo
             </span>
           )}
-          {/* Docs/Pricing stay reachable on phones, where the nav above is hidden. */}
+          {/* Tools/Docs stay reachable on phones, where the nav above is hidden. */}
+          <Link href="/tools" className="px-2 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:hidden">
+            Tools
+          </Link>
           <Link href="/docs" className="px-2 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:hidden">
             Docs
           </Link>

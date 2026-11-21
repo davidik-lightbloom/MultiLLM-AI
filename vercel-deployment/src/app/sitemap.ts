@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/siteUrl";
 import { DOCS_NAV } from "@/lib/docsNav";
+import { TOOLS } from "@/lib/tools";
 
 // Only publicly useful, indexable pages belong here. Notably absent:
 //   /login, /forgot-password, /reset-password -- auth forms with no search
@@ -17,6 +18,12 @@ const ROUTES: { path: string; priority: number; changeFrequency: MetadataRoute.S
   ...DOCS_NAV.map((item) => ({
     path: item.href,
     priority: item.href === "/docs" ? 0.7 : 0.6,
+    changeFrequency: "monthly" as const,
+  })),
+  { path: "/tools", priority: 0.7, changeFrequency: "monthly" },
+  ...TOOLS.map((tool) => ({
+    path: `/tools/${tool.slug}`,
+    priority: 0.6,
     changeFrequency: "monthly" as const,
   })),
   { path: "/test-results", priority: 0.3, changeFrequency: "monthly" },
