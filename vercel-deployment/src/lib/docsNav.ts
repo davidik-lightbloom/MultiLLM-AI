@@ -35,6 +35,11 @@ export const DOCS_NAV: DocsNavItem[] = [
     summary: "Receive the answer token by token over server-sent events.",
   },
   {
+    href: "/docs/history",
+    title: "History & traces",
+    summary: "Look up a saved query by id and list your query history.",
+  },
+  {
     href: "/docs/errors",
     title: "Errors & limits",
     summary: "Status codes, rate limits and how credits are spent.",

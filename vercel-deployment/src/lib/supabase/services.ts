@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '@/lib/supabase/client';
 import type { Database } from '@/types/supabase';
 import { decideCreditReset } from '@/lib/credits';
+import { escapeLike } from '@/lib/queryHistory';
 
 type Profile = Database['public']['Tables']['profiles']['Row'];
 type ApiKey = Database['public']['Tables']['api_keys']['Row'];
@@ -338,6 +339,54 @@ export async function getQueries(userId: string, limit = 50, offset = 0): Promis
     .order('created_at', { ascending: false })
     .range(offset, offset + limit - 1);
   if (error) return [];
+  return data;
+}
+
+// The columns the history list needs. Deliberately excludes answer,
+// candidates and sources: those can be large and the list never shows them.
+export type QuerySummary = Pick<
+  Query,
+  'id' | 'prompt' | 'top_provider' | 'confidence_score' | 'latency_ms' | 'estimated_cost_usd' | 'created_at'
+>;
+
+/**
+ * One page of a tenant's saved queries, newest first, optionally filtered to
+ * prompts containing `search` (case-insensitive, wildcards escaped so "50%"
+ * matches literally). Fetches one extra row to learn whether another page
+ * exists without a separate count query.
+ */
+export async function listQueries(
+  userId: string,
+  opts: { limit: number; offset: number; search: string | null }
+): Promise<{ items: QuerySummary[]; hasMore: boolean }> {
+  let query = supabaseServer
+    .from('queries')
+    .select('id, prompt, top_provider, confidence_score, latency_ms, estimated_cost_usd, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .range(opts.offset, opts.offset + opts.limit); // inclusive: limit + 1 rows
+  if (opts.search) {
+    query = query.ilike('prompt', `%${escapeLike(opts.search)}%`);
+  }
+  const { data, error } = await query;
+  if (error || !data) return { items: [], hasMore: false };
+  return { items: data.slice(0, opts.limit) as QuerySummary[], hasMore: data.length > opts.limit };
+}
+
+/**
+ * One saved query, only if it belongs to `userId`. The ownership filter is
+ * part of the query itself (not a check after the fact): the server client
+ * bypasses row-level security, so this is what stops one tenant reading
+ * another's prompts by guessing an id.
+ */
+export async function getQueryById(userId: string, id: string): Promise<Query | null> {
+  const { data, error } = await supabaseServer
+    .from('queries')
+    .select('*')
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error || !data) return null;
   return data;
 }
 

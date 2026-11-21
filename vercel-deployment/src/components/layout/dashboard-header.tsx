@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 
 const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard/history", label: "History" },
   { href: "/dashboard/projects", label: "Client Projects" },
   { href: "/dashboard/api-keys", label: "API Keys" },
   { href: "/dashboard/analytics", label: "Analytics" },
@@ -30,66 +31,88 @@ export default function DashboardHeader() {
     router.refresh();
   };
 
+  const isActive = (href: string) => (href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href));
+  const linkClass = (href: string) =>
+    `whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors ${
+      isActive(href) ? "bg-ink-100 font-medium text-ink-700" : "text-ink-500 hover:text-ink-700"
+    }`;
+
   return (
-    <header className="bg-white shadow-sm sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center gap-8 min-w-0">
-            <Link href="/dashboard" className="flex items-center gap-2 shrink-0">
-              <span className="text-2xl font-bold text-purple-600">MultiLLM</span>
+    <header className="sticky top-0 z-40 border-b border-ink-200 bg-white/80 backdrop-blur-md">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-14 items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-6">
+            <Link href="/dashboard" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight text-ink-700">
+              <span
+                aria-hidden
+                className="flex h-6 w-6 items-center justify-center rounded-md bg-ink-700 font-mono text-[11px] font-bold text-white"
+              >
+                M
+              </span>
+              MultiLLM
             </Link>
-            {/* min-w-0 + overflow-x-auto: with 7 links, this can be wider
-                than the space left between the logo and the right-hand user
-                block on a desktop-but-not-huge viewport (~900px) -- without
-                these, flexbox was quietly squeezing the gap between
-                "Settings" and the plan badge down to 0 instead of actually
-                shrinking the nav, so the two visually ran together. This way
-                it scrolls horizontally instead. */}
-            <nav className="hidden md:flex items-center gap-5 overflow-x-auto min-w-0">
-              {NAV_LINKS.map((link) => {
-                const active =
-                  link.href === "/dashboard"
-                    ? pathname === "/dashboard"
-                    : pathname.startsWith(link.href);
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className={
-                      active
-                        ? "text-purple-600 font-medium whitespace-nowrap"
-                        : "text-slate-700 hover:text-purple-600 font-medium whitespace-nowrap"
-                    }
-                  >
-                    {link.label}
-                  </Link>
-                );
-              })}
+            {/* min-w-0 + overflow-x-auto: with this many links the nav can be
+                wider than the space between the logo and the user block on a
+                mid-size desktop. Without them flexbox squeezes the gap to 0
+                and the last link runs into the badge; with them it scrolls. */}
+            <nav aria-label="Dashboard" className="hidden min-w-0 items-center gap-0.5 overflow-x-auto md:flex">
+              {NAV_LINKS.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={isActive(link.href) ? "page" : undefined}
+                  className={linkClass(link.href)}
+                >
+                  {link.label}
+                </Link>
+              ))}
             </nav>
           </div>
-          <div className="flex items-center gap-4 shrink-0">
+
+          <div className="flex shrink-0 items-center gap-3">
             {demoMode && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 text-amber-700 rounded-full text-xs font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              <span className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 sm:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Demo
               </span>
             )}
-            <span className="text-sm text-slate-600 capitalize">{user?.profile?.plan || "Free"}</span>
-            <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 font-medium">
+            <span className="hidden text-sm capitalize text-ink-500 sm:inline">{user?.profile?.plan || "Free"}</span>
+            <div
+              aria-hidden
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-100 text-sm font-medium text-ink-700"
+            >
               {user?.user_metadata?.name?.charAt(0).toUpperCase() || "U"}
             </div>
             <button
               onClick={handleLogout}
               title="Sign out"
               aria-label="Sign out"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors text-sm font-medium"
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-700"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="h-4 w-4" />
               <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>
         </div>
       </div>
+
+      {/* Below md the main nav above is hidden, which used to leave a phone
+          with no way to move around the dashboard. A scrollable row fixes that
+          without a menu's open/close state. */}
+      <nav aria-label="Dashboard" className="overflow-x-auto border-t border-ink-200 md:hidden">
+        <div className="flex gap-0.5 px-4 py-1.5">
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={isActive(link.href) ? "page" : undefined}
+              className={linkClass(link.href)}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
     </header>
   );
 }

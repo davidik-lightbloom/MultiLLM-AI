@@ -603,6 +603,86 @@ describe("POST /api/query", () => {
     });
   });
 
+  describe("query_id (history lookup)", () => {
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const okEnsemble = () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ answer: "Hi.", candidates: [], sources: [], metrics: {} }),
+    });
+
+    it("saves the query under a generated id and returns that id in the body and header", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okEnsemble()));
+
+      const res = await POST(postRequest({ prompt: "hello" }));
+      const json = await res.json();
+
+      expect(json.query_id).toMatch(UUID);
+      expect(res.headers.get("x-multillm-query-id")).toBe(json.query_id);
+      // The very same id is what was written to history.
+      expect(mocks.insertQuery).toHaveBeenCalledWith(expect.objectContaining({ id: json.query_id }));
+    });
+
+    it("gives each request its own id, distinct from the request id", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okEnsemble()));
+
+      const a = await (await POST(postRequest({ prompt: "one" }))).json();
+      const b = await (await POST(postRequest({ prompt: "two" }))).json();
+
+      expect(a.query_id).not.toBe(b.query_id);
+      expect(a.query_id).not.toBe(a.request_id);
+    });
+
+    it("returns query_id null and no header for an anonymous request, which is not saved", async () => {
+      mocks.getAuthenticatedUserId.mockResolvedValue(null);
+      mocks.getProfile.mockResolvedValue(null);
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okEnsemble()));
+
+      const res = await POST(postRequest({ prompt: "hello" }));
+      const json = await res.json();
+
+      expect(json.query_id).toBeNull();
+      expect(res.headers.get("x-multillm-query-id")).toBeNull();
+      expect(mocks.insertQuery).not.toHaveBeenCalled();
+    });
+
+    it("withholds the id when saving fails, so callers never get one that 404s", async () => {
+      mocks.insertQuery.mockResolvedValue({ data: null, error: { message: "db down" } });
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okEnsemble()));
+
+      const res = await POST(postRequest({ prompt: "hello" }));
+      const json = await res.json();
+
+      expect(res.status).toBe(200); // a failed save never fails the answer
+      expect(json.answer).toBe("Hi.");
+      expect(json.query_id).toBeNull();
+      expect(res.headers.get("x-multillm-query-id")).toBeNull();
+    });
+
+    it("sends the id as a header on the streaming path and saves under the same id", async () => {
+      const body = `data: ${JSON.stringify({ event: "done", answer: "a", candidates: [], sources: [], metrics: {} })}\n\n`;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          body: new ReadableStream({
+            start(c) {
+              c.enqueue(new TextEncoder().encode(body));
+              c.close();
+            },
+          }),
+        })
+      );
+
+      const res = await POST(postRequest({ prompt: "hello", stream: true }));
+      const headerId = res.headers.get("x-multillm-query-id");
+      await res.text(); // drain so the post-stream save runs
+
+      expect(headerId).toMatch(UUID);
+      expect(mocks.insertQuery).toHaveBeenCalledWith(expect.objectContaining({ id: headerId }));
+    });
+  });
+
   describe("team tenant resolution", () => {
     function jsonResponse(body: unknown) {
       return { ok: true, json: async () => body };

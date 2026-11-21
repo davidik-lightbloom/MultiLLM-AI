@@ -201,6 +201,11 @@ export async function POST(req: NextRequest) {
   const tenantId = sessionUserId ? (await getTeamContext(sessionUserId)).tenantId : null;
   const userId = apiKeyAuth?.userId || tenantId || sessionUserId || "";
   const actorId = apiKeyAuth ? null : sessionUserId || null;
+  // The id this query will be saved under in history (anonymous requests are
+  // not saved, so have none). Assigned up front rather than read back from the
+  // insert so it can go in a response *header*, which a streaming response
+  // must send before the answer exists. GET /api/queries/{id} reads it back.
+  const queryId = userId ? crypto.randomUUID() : null;
 
   try {
     const body = await req.json();
@@ -385,7 +390,7 @@ export async function POST(req: NextRequest) {
   options = { ...options, mode };
 
   if (requestedStream) {
-    return handleStreamingQuery({ prompt, options, requestId, userId, actorId, projectId, apiKeyAuth });
+    return handleStreamingQuery({ prompt, options, requestId, queryId, userId, actorId, projectId, apiKeyAuth });
   }
 
   // Policy: when the Python ensemble is unreachable, fail loudly (503) rather
@@ -430,9 +435,11 @@ export async function POST(req: NextRequest) {
   const estimatedCostUsd = estimateQueryCostUsd({ prompt, candidates, finalAnswer: answer });
 
   // Save query history if userId provided
-  if (userId) {
+  let savedQueryId: string | null = null;
+  if (userId && queryId) {
     const supabase = createServerSupabaseClient();
     const queryRecord = {
+      id: queryId,
       user_id: userId,
       project_id: projectId,
       actor_id: actorId,
@@ -448,7 +455,14 @@ export async function POST(req: NextRequest) {
       sources,
       estimated_cost_usd: estimatedCostUsd,
     };
-    await supabase.from("queries").insert(queryRecord as any);
+    const saved = await supabase.from("queries").insert(queryRecord as any);
+    // Only advertise the id when the row exists, so a caller never gets a
+    // query_id that 404s because the insert failed.
+    if (saved?.error) {
+      console.warn("Failed to save query history:", saved.error.message);
+    } else {
+      savedQueryId = queryId;
+    }
   }
 
   if (apiKeyAuth) {
@@ -465,6 +479,9 @@ export async function POST(req: NextRequest) {
       token_savings: tokenSavings,
       refined_prompt: refinedPrompt,
       request_id: requestId,
+      // Id of this query in history (GET /api/queries/{id}); null when it
+      // was not saved (anonymous request, or the save failed).
+      query_id: savedQueryId,
       project_id: projectId,
       deep_review_confidence: deepReviewConfidence,
       // Feature 1: which category/providers this prompt was routed to --
@@ -485,6 +502,7 @@ export async function POST(req: NextRequest) {
       headers: {
         "x-request-id": requestId,
         ...(ensembleDecision ? { "x-multillm-decision": ensembleDecision } : {}),
+        ...(savedQueryId ? { "x-multillm-query-id": savedQueryId } : {}),
       },
     }
   );
@@ -500,12 +518,13 @@ async function handleStreamingQuery(params: {
   prompt: string;
   options: any;
   requestId: string;
+  queryId: string | null;
   userId: string;
   actorId: string | null;
   projectId: string | null;
   apiKeyAuth: Awaited<ReturnType<typeof authenticateApiKey>>;
 }) {
-  const { prompt, options, requestId, userId, actorId, projectId, apiKeyAuth } = params;
+  const { prompt, options, requestId, queryId, userId, actorId, projectId, apiKeyAuth } = params;
 
   const upstream = await streamPythonEnsemble(prompt, options, requestId);
   if (upstream && "clientError" in upstream) {
@@ -577,9 +596,10 @@ async function handleStreamingQuery(params: {
         finalAnswer: doneEvent.answer,
       });
 
-      if (userId) {
+      if (userId && queryId) {
         const supabase = createServerSupabaseClient();
         const queryRecord = {
+          id: queryId,
           user_id: userId,
           project_id: projectId,
           actor_id: actorId,
@@ -616,6 +636,9 @@ async function handleStreamingQuery(params: {
       Connection: "keep-alive",
       "x-request-id": requestId,
       ...(upstreamDecision ? { "x-multillm-decision": upstreamDecision } : {}),
+      // Sent before the answer exists, so unlike the JSON path it cannot know
+      // the save succeeded; if the insert fails the lookup simply 404s.
+      ...(queryId ? { "x-multillm-query-id": queryId } : {}),
     },
   });
 }

@@ -32,6 +32,7 @@ const fullResponse = `{
   "token_savings": { "tokens_before": 1800, "tokens_after": 1200, "tokens_saved": 600, "tokens_saved_pct": 33.3 },
   "refined_prompt": null,
   "request_id": "ecc2e42d-c781-4da5-9e54-343da4527a2b",
+  "query_id": "0b6f4c1e-3a52-4f0e-9d0b-6f3b2c1a7e11",
   "project_id": null,
   "deep_review_confidence": null,
   "routing": { "category": "general", "confidence": 0, "mode": "fast" },
@@ -117,6 +118,7 @@ export default function ApiDocs() {
             <tr><td><code>routing</code></td><td><code>category</code> the prompt was classified as, the classifier&apos;s <code>confidence</code>, and the <code>mode</code> used.</td></tr>
             <tr><td><code>provider_failures</code></td><td>One entry per model that failed: <code>provider_name</code>, <code>bot_name</code> and a <code>reason</code> of <code>timeout</code>, <code>rate_limited</code> or <code>error</code>. Empty when everything succeeded. A non-empty list with a normal answer means a partial ensemble.</td></tr>
             <tr><td><code>request_id</code></td><td>Unique ID for this request. Quote it when you contact support.</td></tr>
+            <tr><td><code>query_id</code></td><td>The id this query was saved under, or <code>null</code> when it was not saved (anonymous request, or the save failed). Pass it to <Link href="/docs/history">GET /api/queries/&#123;id&#125;</Link> to read back every model&apos;s answer.</td></tr>
             <tr><td><code>project_id</code></td><td>The verified project the query was tagged to, or <code>null</code>.</td></tr>
           </tbody>
         </table>
@@ -130,6 +132,7 @@ export default function ApiDocs() {
           </thead>
           <tbody>
             <tr><td><code>x-request-id</code></td><td>Same value as <code>request_id</code> in the body.</td></tr>
+            <tr><td><code>x-multillm-query-id</code></td><td>Same value as <code>query_id</code>, present only when the query is saved. On streaming responses this header is the only place it appears. See <Link href="/docs/history">History &amp; traces</Link>.</td></tr>
             <tr><td><code>x-multillm-decision</code></td><td>How the request was routed, e.g. <code>mode=fast; bots=4; category=general; confidence=0.00; providers=Google Gemini+Groq (OpenAI API)</code>. On streaming responses it carries only <code>mode</code> and <code>bots</code>; the full routing arrives in the final <code>done</code> event.</td></tr>
           </tbody>
         </table>
