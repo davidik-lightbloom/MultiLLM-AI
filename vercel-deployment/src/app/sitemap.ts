@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/siteUrl";
+import { DOCS_NAV } from "@/lib/docsNav";
 
 // Only publicly useful, indexable pages belong here. Notably absent:
 //   /login, /forgot-password, /reset-password -- auth forms with no search
@@ -13,6 +14,11 @@ import { SITE_URL } from "@/lib/siteUrl";
 const ROUTES: { path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] }[] = [
   { path: "", priority: 1.0, changeFrequency: "weekly" },
   { path: "/pricing", priority: 0.8, changeFrequency: "weekly" },
+  ...DOCS_NAV.map((item) => ({
+    path: item.href,
+    priority: item.href === "/docs" ? 0.7 : 0.6,
+    changeFrequency: "monthly" as const,
+  })),
   { path: "/test-results", priority: 0.3, changeFrequency: "monthly" },
 ];
 

@@ -21,11 +21,9 @@ const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 // anyone (seat count of 1, itself), matching this codebase's existing style
 // of plan-gated limits (see CLIENT_PROJECT_LIMITS in services.ts,
 // DEEP_REVIEW_PLANS in api/query/route.ts).
-export const TEAM_SEAT_LIMITS: Record<"free" | "pro" | "enterprise", number> = {
-  free: 1,
-  pro: 5,
-  enterprise: Infinity,
-};
+// Defined in lib/planLimits.ts so the public docs can read it without
+// importing this module's Supabase client.
+export { TEAM_SEAT_LIMITS } from "@/lib/planLimits";
 
 export function isTeamManager(role: TeamRole): boolean {
   return role === "owner" || role === "admin";

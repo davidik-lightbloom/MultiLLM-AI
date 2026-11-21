@@ -201,11 +201,9 @@ export async function touchPlatformApiKeyUsage(id: string): Promise<void> {
 // Client project operations (multi-tenant: one row per end-client an agency
 // user serves; queries can be tagged against a project for per-client
 // reporting).
-export const CLIENT_PROJECT_LIMITS: Record<'free' | 'pro' | 'enterprise', number> = {
-  free: 5,
-  pro: 25,
-  enterprise: Infinity,
-};
+// Defined in lib/planLimits.ts so the public docs can read it without
+// importing this module's Supabase client.
+export { CLIENT_PROJECT_LIMITS } from '@/lib/planLimits';
 
 export async function createClientProject(userId: string, name: string): Promise<ClientProject | null> {
   const { data, error } = await supabaseServer
