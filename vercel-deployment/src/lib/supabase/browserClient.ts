@@ -30,9 +30,15 @@ export function getBrowserSupabase() {
   }
 
   if (!_client) {
+    // AuthProvider builds this client on every render, including in demo mode
+    // (Supabase not configured -- see lib/demoMode.ts), where it is never
+    // actually called. @supabase/ssr throws on empty credentials, which
+    // crashed the entire app in the browser instead of letting demo mode run,
+    // so fall back to inert placeholders. They point nowhere real; any call
+    // that did slip through would simply fail to connect.
     _client = createBrowserClient<Database>(
-      process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
+      process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321",
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "demo-mode-placeholder-key"
     );
   }
   return _client;

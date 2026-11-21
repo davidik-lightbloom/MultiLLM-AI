@@ -73,6 +73,10 @@ test.describe("consensus panel", () => {
     await mockEnsemble(page);
     await ask(page, "Compare REST and gRPC");
 
+    // The label demo-flow.spec.ts looks for: the top candidate's score, shown
+    // as "Top score" because it is not a measure of correctness.
+    await expect(page.getByText("Top score", { exact: true })).toBeVisible();
+
     const toggle = page.getByRole("button", { name: /See all model answers/ });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     // Headline and score range are computed from the candidates, not invented.

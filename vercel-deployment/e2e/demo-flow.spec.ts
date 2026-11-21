@@ -43,19 +43,20 @@ test("demo flow: login, ask a question tagged to the sample project, see the ans
 
   const prompt = `E2E demo flow check ${Date.now()}`;
   await page.getByPlaceholder(/Ask anything/i).fill(prompt);
-  await page.getByRole("button", { name: /Ask MultiLLM|Running ensemble/i }).click();
+  await page.getByRole("button", { name: /^(Ask|Running)/ }).click();
 
-  // 3. See the final answer and its metrics (this app surfaces the merged
-  // ensemble answer plus aggregate scores, not a per-candidate breakdown --
-  // see src/app/page.tsx). Scoped to the "Best Answer" result heading (an
-  // <h2>) specifically: the homepage's own static marketing copy also
-  // contains "Best Answer Selection" and "Best Answer Returned", which a
-  // plain text locator matches too under Playwright's strict mode.
-  await expect(page.getByRole("heading", { name: "Best Answer", exact: true })).toBeVisible({ timeout: 45_000 });
+  // 3. See the final answer, its aggregate metrics, and the per-model panel.
+  // Scoped to the "Answer" result heading (an <h2>) specifically: other
+  // headings on the page contain the word, which a plain text locator would
+  // also match under Playwright's strict mode.
+  await expect(page.getByRole("heading", { name: "Answer", exact: true })).toBeVisible({ timeout: 45_000 });
   // exact: true -- getByText's default substring match is case-insensitive,
-  // so a plain "Confidence" also matches the Deep Review checkbox's label
-  // ("...for a confidence score").
-  await expect(page.getByText("Confidence", { exact: true })).toBeVisible();
+  // so a plain "Top score" could match other copy. (This metric was labelled
+  // "Confidence" until it was renamed: it is the top candidate's score, not a
+  // measure of correctness.)
+  await expect(page.getByText("Top score", { exact: true })).toBeVisible();
+  // The result also offers every candidate's own answer.
+  await expect(page.getByRole("button", { name: /See all model answers/ })).toBeVisible();
 
   // 4. Open Analytics filtered to that project and confirm the query shows up.
   await page.goto("/dashboard/analytics");
