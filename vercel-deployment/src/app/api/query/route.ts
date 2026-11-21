@@ -74,11 +74,38 @@ export interface EnsembleResult {
   decision: string | null;
 }
 
+/** The ensemble rejected the request itself (HTTP 400) -- e.g. a
+ * providers_only allowlist that matches nothing configured. Distinct from
+ * "the backend is down": that is the caller's mistake, so it must surface as
+ * a 400 with the reason, not as a retryable 503 outage. */
+export interface EnsembleClientError {
+  clientError: string;
+}
+
+/** Pulls the human-readable reason out of a FastAPI error body without ever
+ * throwing -- an unparseable body just gets a generic message. */
+async function readClientError(response: Response): Promise<EnsembleClientError> {
+  try {
+    const body = await response.json();
+    if (typeof body?.detail === "string" && body.detail) return { clientError: body.detail };
+  } catch {
+    // fall through to the generic message
+  }
+  return { clientError: "The request was rejected by the ensemble." };
+}
+
+function clientErrorResponse(error: EnsembleClientError, requestId: string) {
+  return NextResponse.json(
+    { error: error.clientError, code: "INVALID_REQUEST", request_id: requestId },
+    { status: 400, headers: { "x-request-id": requestId } }
+  );
+}
+
 async function callPythonEnsemble(
   prompt: string,
   options: any = {},
   requestId?: string
-): Promise<EnsembleResult | null> {
+): Promise<EnsembleResult | EnsembleClientError | null> {
   try {
     const response = await fetch(`${PYTHON_ENSEMBLE_URL}/api/query`, {
       method: "POST",
@@ -91,6 +118,9 @@ async function callPythonEnsemble(
       signal: AbortSignal.timeout(55000),
     });
 
+    if (response.status === 400) {
+      return await readClientError(response);
+    }
     if (!response.ok) {
       throw new Error(`Python ensemble returned ${response.status}`);
     }
@@ -121,7 +151,7 @@ async function streamPythonEnsemble(
   prompt: string,
   options: any = {},
   requestId?: string
-): Promise<Response | null> {
+): Promise<Response | EnsembleClientError | null> {
   try {
     const response = await fetch(`${PYTHON_ENSEMBLE_URL}/api/query/stream`, {
       method: "POST",
@@ -134,6 +164,9 @@ async function streamPythonEnsemble(
       body: JSON.stringify({ prompt, ...options }),
       signal: AbortSignal.timeout(90000),
     });
+    if (response.status === 400) {
+      return await readClientError(response);
+    }
     if (!response.ok || !response.body) {
       console.warn("Python ensemble stream returned", response.status);
       return null;
@@ -148,7 +181,7 @@ async function streamPythonEnsemble(
 export async function POST(req: NextRequest) {
   const requestId = req.headers.get("x-request-id") || crypto.randomUUID();
   let prompt = "";
-  let options = {};
+  let options: any = {};
   let requestedProjectId = "";
   let requestedDeepReview = false;
   let requestedStream = false;
@@ -181,6 +214,19 @@ export async function POST(req: NextRequest) {
       bot_count: body?.bot_count,
       top_k: body?.top_k,
       privacy_redaction: body?.privacy_redaction,
+      // New per-request routing constraints (see docs/api/page.tsx). Each is
+      // validated/normalized here so the ensemble backend receives only sane
+      // values; an unknown provider name fragment is ignored rather than
+      // rejected, because provider names drift as providers are added.
+      ...(Array.isArray(body?.providers_only) && body.providers_only.length > 0
+        ? { providers_only: body.providers_only.filter((p: any) => typeof p === "string") }
+        : {}),
+      ...(typeof body?.max_cost_usd === "number" && body.max_cost_usd > 0
+        ? { max_cost_usd: body.max_cost_usd }
+        : {}),
+      ...(typeof body?.max_latency_ms === "number" && body.max_latency_ms > 0
+        ? { max_latency_ms: body.max_latency_ms }
+        : {}),
     };
   } catch {
     // fall through
@@ -349,6 +395,9 @@ export async function POST(req: NextRequest) {
   // difference. lib/multi-llm.ts is kept only for the GET health/model-list
   // fallback below, which doesn't fabricate a query result.
   const ensembleResponse = await callPythonEnsemble(prompt, options, requestId);
+  if (ensembleResponse && "clientError" in ensembleResponse) {
+    return clientErrorResponse(ensembleResponse, requestId);
+  }
   if (!ensembleResponse) {
     if (userId) recordQueryError(userId, "ensemble_unavailable").catch(() => {});
     return NextResponse.json(
@@ -459,6 +508,9 @@ async function handleStreamingQuery(params: {
   const { prompt, options, requestId, userId, actorId, projectId, apiKeyAuth } = params;
 
   const upstream = await streamPythonEnsemble(prompt, options, requestId);
+  if (upstream && "clientError" in upstream) {
+    return clientErrorResponse(upstream, requestId);
+  }
   if (!upstream || !upstream.body) {
     if (userId) recordQueryError(userId, "ensemble_unavailable").catch(() => {});
     return NextResponse.json(

@@ -509,6 +509,100 @@ describe("POST /api/query", () => {
     });
   });
 
+  describe("routing constraints", () => {
+    function okResponse() {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ answer: "Hi.", candidates: [], sources: [], metrics: {} }),
+      };
+    }
+
+    it("forwards a valid providers_only / max_cost_usd / max_latency_ms to the ensemble", async () => {
+      const fetchSpy = vi.fn().mockResolvedValue(okResponse());
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await POST(
+        postRequest({ prompt: "hello", providers_only: ["gemini"], max_cost_usd: 0.01, max_latency_ms: 5000 })
+      );
+
+      const sent = JSON.parse(fetchSpy.mock.calls[0][1].body);
+      expect(sent.providers_only).toEqual(["gemini"]);
+      expect(sent.max_cost_usd).toBe(0.01);
+      expect(sent.max_latency_ms).toBe(5000);
+    });
+
+    it("drops non-string providers_only entries and non-positive or non-numeric limits", async () => {
+      const fetchSpy = vi.fn().mockResolvedValue(okResponse());
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await POST(
+        postRequest({ prompt: "hello", providers_only: ["gemini", 42, null], max_cost_usd: -1, max_latency_ms: "fast" })
+      );
+
+      const sent = JSON.parse(fetchSpy.mock.calls[0][1].body);
+      expect(sent.providers_only).toEqual(["gemini"]);
+      expect(sent).not.toHaveProperty("max_cost_usd");
+      expect(sent).not.toHaveProperty("max_latency_ms");
+    });
+
+    it("does not send an empty providers_only list", async () => {
+      const fetchSpy = vi.fn().mockResolvedValue(okResponse());
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await POST(postRequest({ prompt: "hello", providers_only: [] }));
+
+      expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).not.toHaveProperty("providers_only");
+    });
+
+    it("surfaces an ensemble 400 as 400 INVALID_REQUEST with the reason, not as a 503 outage", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 400,
+          json: async () => ({ detail: "None of the requested providers (['nope']) are available." }),
+        })
+      );
+
+      const res = await POST(postRequest({ prompt: "hello", providers_only: ["nope"] }));
+      const json = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(json.code).toBe("INVALID_REQUEST");
+      expect(json.error).toMatch(/requested providers/);
+      expect(mocks.recordQueryError).not.toHaveBeenCalled();
+    });
+
+    it("still reports a 5xx from the ensemble as 503 ENSEMBLE_UNAVAILABLE", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({ ok: false, status: 502, json: async () => ({}) })
+      );
+
+      const res = await POST(postRequest({ prompt: "hello" }));
+
+      expect(res.status).toBe(503);
+      expect((await res.json()).code).toBe("ENSEMBLE_UNAVAILABLE");
+    });
+
+    it("surfaces a streaming-path ensemble 400 as 400 INVALID_REQUEST too", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 400,
+          json: async () => ({ detail: "None of the requested providers are available." }),
+        })
+      );
+
+      const res = await POST(postRequest({ prompt: "hello", stream: true, providers_only: ["nope"] }));
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe("INVALID_REQUEST");
+    });
+  });
+
   describe("team tenant resolution", () => {
     function jsonResponse(body: unknown) {
       return { ok: true, json: async () => body };

@@ -21,6 +21,12 @@ const nextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // OpenAI SDKs are pointed at a base URL and append /chat/completions and
+  // /models to it, so the public API must live at /v1/*. App Router claims
+  // /api/* for route handlers, hence the real files are under /api/v1/.
+  async rewrites() {
+    return [{ source: "/v1/:path*", destination: "/api/v1/:path*" }];
+  },
   async headers() {
     return [
       {

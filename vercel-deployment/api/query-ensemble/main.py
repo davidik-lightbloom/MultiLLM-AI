@@ -214,6 +214,10 @@ class QueryRequest(BaseModel):
     # normalization at the call site so a stray value falls back to "fast"
     # instead of 422ing the whole request.
     mode: Optional[str] = "fast"
+    # Per-request routing constraints (see docs/api).
+    providers_only: Optional[List[str]] = None
+    max_cost_usd: Optional[float] = None
+    max_latency_ms: Optional[float] = None
 
 
 class CandidateResponse(BaseModel):
@@ -269,6 +273,27 @@ def _resolve_request_providers(request: "QueryRequest"):
 
     if not request_providers:
         raise HTTPException(status_code=503, detail="No providers configured. Set API keys.")
+
+    # Apply providers_only allowlist when requested (e.g. providers_only=["gemini"]).
+    # Matches case-insensitively against the provider's name. If no matching
+    # provider survived, raise a 400 rather than falling back to everything --
+    # the caller asked for a specific constraint and silently ignoring it would
+    # break their expectations.
+    if request.providers_only and not request.local_only:
+        allowed = [p.strip().lower() for p in request.providers_only if isinstance(p, str) and p.strip()]
+        if allowed:
+            filtered = [
+                p for p in request_providers
+                if any(fragment in p.name.lower() for fragment in allowed)
+            ]
+            if not filtered:
+                configured_names = [p.name for p in request_providers]
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"None of the requested providers ({allowed}) are available. Configured: {configured_names}",
+                )
+            request_providers = filtered
+
     return request_providers
 
 
