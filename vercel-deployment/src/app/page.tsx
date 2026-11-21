@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { Zap, Shield, Cpu, Globe, ArrowRight, BarChart2, Layers, Target, Brain, CheckCircle2, Sparkles, Lock } from "lucide-react";
+import { ArrowRight, Brain, CheckCircle2, Layers, Lock, Sparkles, Target } from "lucide-react";
 import { toast } from "react-hot-toast";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -235,211 +236,198 @@ export default function HomePage() {
   };
 
   return (
-    <div className="space-y-12">
-      {/* Hero Section - Multi-LLM Focus */}
-      <section className="relative text-center py-16 overflow-hidden">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 -top-24 h-80 bg-[radial-gradient(ellipse_at_top,_theme(colors.purple.200),_transparent_65%)]"
-        />
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="relative"
-        >
-          <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-slate-900 mb-4">
-            Multi<span className="bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent">LLM</span>
-          </h1>
-          <p className="text-xl text-slate-600 max-w-3xl mx-auto mb-8">
-            One prompt. <span className="font-semibold text-purple-600">Multiple LLMs.</span>
-            The best answer, automatically selected.
-          </p>
-
-          <div className="flex flex-wrap justify-center gap-4 mb-8">
-            {[
-              { icon: Brain, label: "Ensemble Scoring", color: "text-purple-600" },
-              { icon: Target, label: "Best Answer Selection", color: "text-blue-600" },
-              { icon: Layers, label: "Multi-Provider", color: "text-emerald-600" },
-              { icon: Shield, label: "Privacy First", color: "text-orange-600" }
-            ].map((feature, index) => {
-              const Icon = feature.icon;
-              return (
-                <div
-                  key={index}
-                  className="flex items-center gap-2 bg-white rounded-full px-4 py-2 shadow-sm ring-1 ring-slate-100"
-                >
-                  <Icon className={`w-5 h-5 ${feature.color}`} />
-                  <span className="text-sm font-medium text-slate-700">{feature.label}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mb-12 text-sm text-slate-400">
-            <span className="uppercase tracking-wide text-xs text-slate-400">Ensembles across</span>
-            {["OpenAI", "Gemini", "Mistral", "Groq"].map((provider) => (
-              <span key={provider} className="font-medium text-slate-500">{provider}</span>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Query Input */}
-        <motion.div
-          id="try-it"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="relative max-w-2xl mx-auto scroll-mt-24"
-        >
-          <form onSubmit={handleSubmit} className="flex gap-3">
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={
-                localOnly
-                  ? "Ask about MultiLLM itself... (e.g., 'How are provider keys managed?')"
-                  : "Ask anything... (e.g., 'Explain quantum computing')"
-              }
-              className="flex-1 px-6 py-4 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all text-lg"
-              disabled={isLoading}
-            />
-            <button
-              type="submit"
-              disabled={isLoading || !query.trim()}
-              className="px-8 py-4 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
+    <div>
+      {/* Hero */}
+      <section className="relative overflow-hidden border-b border-ink-200">
+        <div aria-hidden className="bg-grid pointer-events-none absolute inset-0" />
+        <div className="relative mx-auto max-w-3xl px-4 pb-16 pt-16 text-center sm:px-6 sm:pt-24">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <Link
+              href="/docs"
+              className="inline-flex items-center gap-2 rounded-full border border-ink-200 bg-white px-3 py-1 text-xs text-ink-500 transition-colors hover:border-ink-300 hover:text-ink-700"
             >
-              {isLoading ? "Running ensemble..." : "Ask MultiLLM"}
-              <Zap className="w-5 h-5" />
-            </button>
-          </form>
-
-          {/* Feature 3: pre-send cost estimate, updates live as the user types */}
-          {query.trim() && costLabel && (
-            <p className="mt-2 text-center text-xs text-slate-400">{costLabel}</p>
-          )}
-
-          {/* Feature 4: local-only mode -- available to anyone, not just
-              logged-in users (an anonymous visitor's choice is kept in
-              localStorage; see handleLocalOnlyToggle). */}
-          <div className="mt-3 flex items-center justify-center gap-2">
-            <label className="flex items-center gap-2 text-sm text-slate-600">
-              <input
-                type="checkbox"
-                checked={localOnly}
-                onChange={(e) => handleLocalOnlyToggle(e.target.checked)}
-                disabled={isLoading}
-              />
-              Local-only mode
-            </label>
-            {localOnly && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
-                <Lock className="w-3 h-3" />
-                Local mode: no data leaves this device
-              </span>
-            )}
-          </div>
-
-          {/* The trained generator is a tiny 6-layer transformer trained
-              from scratch on ~2,300 examples (see train/data/corpus.json) --
-              it genuinely runs with zero API cost and zero data leaving the
-              device, but its answers are noticeably rougher than the paid
-              ensemble's. Set expectations rather than let it read as broken. */}
-          {localOnly && (
-            <p className="mt-2 text-center text-xs text-slate-400">
-              Experimental: a tiny from-scratch model answers locally, so phrasing may be rough. Shown to demonstrate zero-cost, fully private queries.
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Streaming API and docs are live
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+            <h1 className="mt-6 text-balance text-5xl font-semibold tracking-tighter text-ink-700 sm:text-6xl">
+              One answer from several models.
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-balance text-lg text-ink-500">
+              MultiLLM sends your prompt to multiple LLMs at once, scores every candidate, and returns one cited
+              answer. If a provider fails, the rest keep going.
             </p>
-          )}
+            <p className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-xs text-ink-400">
+              <span className="uppercase tracking-wider">Ensembles across</span>
+              {["OpenAI", "Gemini", "Mistral", "Groq"].map((provider) => (
+                <span key={provider} className="text-ink-500">
+                  {provider}
+                </span>
+              ))}
+            </p>
+          </motion.div>
 
-          {/* Phase 1 of the adaptive-hierarchy roadmap: a Fast/Deep mode
-              switch, distinct from the per-query "Deep Review" checkbox
-              below -- Deep mode broadens the ensemble itself (and, on a
-              paid plan, brings Deep Review along automatically); Deep
-              Review alone just adds one extra confidence-scoring call on
-              top of whichever mode is picked. */}
-          <div className="mt-3 flex items-center justify-center gap-1 text-sm">
-            <span className="text-slate-500 mr-1">Mode:</span>
-            {(["fast", "deep"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => handleModeChange(option)}
-                disabled={isLoading}
-                className={`px-3 py-1 rounded-full capitalize transition-colors ${
-                  mode === option
-                    ? "bg-purple-600 text-white"
-                    : "bg-white border border-slate-200 text-slate-600 hover:border-purple-300"
-                }`}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-
-          {projects.length > 0 && (
-            <div className="mt-3 flex items-center justify-center gap-2">
-              <label htmlFor="project-select" className="text-sm text-slate-500">
-                Tag this query to:
-              </label>
-              <select
-                id="project-select"
-                value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700"
-                disabled={isLoading}
-              >
-                <option value="">No client project</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {user && (
-            <div className="mt-3 flex items-center justify-center gap-2">
-              <label
-                className={`flex items-center gap-2 text-sm ${deepReviewAvailable ? "text-slate-600" : "text-slate-400"}`}
-              >
+          {/* Query input */}
+          <motion.div
+            id="try-it"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.1 }}
+            className="mt-10 scroll-mt-24"
+          >
+            <div className="surface text-left shadow-sm">
+              <form onSubmit={handleSubmit} className="flex items-center gap-2 p-2">
                 <input
-                  type="checkbox"
-                  checked={deepReviewAvailable && deepReview}
-                  onChange={(e) => setDeepReview(e.target.checked)}
-                  disabled={!deepReviewAvailable || isLoading}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={
+                    localOnly
+                      ? "Ask about MultiLLM itself... (e.g., 'How are provider keys managed?')"
+                      : "Ask anything... (e.g., 'Explain quantum computing')"
+                  }
+                  aria-label="Your prompt"
+                  className="min-w-0 flex-1 rounded-lg bg-transparent px-3 py-3 text-base text-ink-700 placeholder:text-ink-400 focus-visible:ring-0 focus-visible:ring-offset-0"
+                  disabled={isLoading}
                 />
-                Deep Review (cross-check with an extra model call for a confidence score)
-              </label>
-              {!deepReviewAvailable && (
-                <a href="/dashboard/billing" className="text-xs text-purple-600 underline">
-                  Upgrade to enable
-                </a>
-              )}
-            </div>
-          )}
+                <button type="submit" disabled={isLoading || !query.trim()} className="btn-primary shrink-0 py-2.5">
+                  {isLoading ? "Running..." : "Ask"}
+                  {!isLoading && <ArrowRight className="h-4 w-4" />}
+                </button>
+              </form>
 
-          {/* Quick prompts -- swapped to in-domain questions under local-only
-              mode, since the tiny local model only knows how to answer
-              questions about MultiLLM itself (see LOCAL_ONLY_QUICK_PROMPTS). */}
-          <div className="mt-5">
-            <p className="text-sm font-medium text-slate-500 mb-3">Try a quick prompt:</p>
-            <div className="flex flex-wrap justify-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink-200 px-4 py-3 text-sm">
+                {/* Phase 1 of the adaptive-hierarchy roadmap: a Fast/Deep mode
+                    switch, distinct from the per-query "Deep Review" checkbox
+                    below -- Deep mode broadens the ensemble itself (and, on a
+                    paid plan, brings Deep Review along automatically); Deep
+                    Review alone just adds one extra confidence-scoring call on
+                    top of whichever mode is picked. */}
+                <div role="group" aria-label="Mode" className="inline-flex rounded-lg border border-ink-200 p-0.5">
+                  {(["fast", "deep"] as const).map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => handleModeChange(option)}
+                      disabled={isLoading}
+                      aria-pressed={mode === option}
+                      title={option === "fast" ? "Smaller ensemble, quicker answer" : "Larger ensemble, more thorough"}
+                      className={`rounded-md px-3 py-1 text-sm capitalize transition-colors ${
+                        mode === option ? "bg-ink-700 text-white" : "text-ink-500 hover:text-ink-700"
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Feature 4: local-only mode -- available to anyone, not just
+                    logged-in users (an anonymous visitor's choice is kept in
+                    localStorage; see handleLocalOnlyToggle). */}
+                <label className="flex items-center gap-2 text-ink-500">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-ink-300 accent-ink-700"
+                    checked={localOnly}
+                    onChange={(e) => handleLocalOnlyToggle(e.target.checked)}
+                    disabled={isLoading}
+                  />
+                  Local-only mode
+                </label>
+
+                {projects.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="project-select" className="text-ink-500">
+                      Project
+                    </label>
+                    <select
+                      id="project-select"
+                      value={selectedProjectId}
+                      onChange={(e) => setSelectedProjectId(e.target.value)}
+                      className="rounded-lg border border-ink-200 bg-white px-2 py-1 text-sm text-ink-700"
+                      disabled={isLoading}
+                    >
+                      <option value="">None</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {user && (
+                  <div className="flex items-center gap-2">
+                    <label
+                      className={`flex items-center gap-2 ${deepReviewAvailable ? "text-ink-500" : "text-ink-400"}`}
+                      title="Cross-check with an extra model call for a confidence score"
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-ink-300 accent-ink-700"
+                        checked={deepReviewAvailable && deepReview}
+                        onChange={(e) => setDeepReview(e.target.checked)}
+                        disabled={!deepReviewAvailable || isLoading}
+                      />
+                      Deep Review
+                    </label>
+                    {!deepReviewAvailable && (
+                      <a href="/dashboard/billing" className="text-xs text-accent-500 hover:underline">
+                        Upgrade to enable
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Feature 3: pre-send cost estimate, updates live as the user types */}
+            {query.trim() && costLabel && <p className="mt-3 font-mono text-xs text-ink-400">{costLabel}</p>}
+
+            {localOnly && (
+              <div className="mt-3 flex flex-col items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                  <Lock className="h-3 w-3" />
+                  Local mode: no calls to outside AI providers
+                </span>
+                {/* The trained generator is a tiny 6-layer transformer trained
+                    from scratch on ~2,300 examples (see train/data/corpus.json) --
+                    it runs with zero API cost and makes no calls to any outside
+                    provider, but it runs on MultiLLM's own server (the Python
+                    ensemble service), NOT on the visitor's device, so the copy
+                    must not claim the data never leaves the device. Its answers
+                    are also noticeably rougher than the paid ensemble's. Set
+                    expectations rather than let it read as broken. */}
+                <p className="max-w-md text-xs text-ink-400">
+                  Experimental: a tiny from-scratch model answers on MultiLLM&apos;s own server, so phrasing may be
+                  rough. Your prompt is not sent to any outside AI provider in this mode.
+                </p>
+              </div>
+            )}
+
+            {/* Quick prompts -- swapped to in-domain questions under local-only
+                mode, since the tiny local model only knows how to answer
+                questions about MultiLLM itself (see LOCAL_ONLY_QUICK_PROMPTS). */}
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
               {(localOnly ? LOCAL_ONLY_QUICK_PROMPTS : quickPrompts).map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   onClick={() => runQuery(prompt)}
                   disabled={isLoading}
-                  className="px-4 py-2 rounded-full bg-white border border-slate-200 text-sm text-slate-600 hover:border-purple-400 hover:text-purple-600 hover:shadow-sm disabled:opacity-50 transition-all"
+                  className="rounded-full border border-ink-200 bg-white px-3 py-1.5 text-sm text-ink-500 transition-colors hover:border-ink-300 hover:text-ink-700 disabled:opacity-50"
                 >
                   {prompt}
                 </button>
               ))}
             </div>
-          </div>
-        </motion.div>
+          </motion.div>
+        </div>
       </section>
 
       {/* Streaming progress (Feature 2) -- shown while a query is in flight,
@@ -447,24 +435,24 @@ export default function HomePage() {
       <AnimatePresence>
         {isLoading && !result && (
           <motion.section
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.3 }}
-            className="max-w-4xl mx-auto"
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.25 }}
+            className="mx-auto max-w-3xl px-4 pt-10 sm:px-6"
           >
-            <div className="bg-white rounded-2xl shadow-lg p-8">
-              <div className="flex items-center gap-3 mb-4">
-                <span className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-purple-600" />
+            <div className="surface p-6 sm:p-8">
+              <div className="mb-4 flex items-center gap-3">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-500 opacity-60" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-accent-500" />
                 </span>
-                <h2 className="text-lg font-semibold text-slate-900">
+                <h2 className="font-mono text-sm text-ink-500">
                   {streamStage ? STAGE_LABELS[streamStage] || "Running ensemble..." : "Running ensemble..."}
                 </h2>
               </div>
               {streamingAnswer && (
-                <div className="prose prose-slate max-w-none">
+                <div className="prose prose-neutral max-w-none">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingAnswer}</ReactMarkdown>
                 </div>
               )}
@@ -477,189 +465,214 @@ export default function HomePage() {
       <AnimatePresence>
         {result && (
           <motion.section
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.3 }}
-            className="max-w-4xl mx-auto"
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.25 }}
+            className="mx-auto max-w-3xl px-4 pt-10 sm:px-6"
           >
-            <div className="bg-white rounded-2xl shadow-lg p-8">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-2xl font-bold text-slate-900">Best Answer</h2>
-                <span className="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-medium">
-                  Ensemble Selected
+            <div className="surface p-6 sm:p-8">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-semibold tracking-tight text-ink-700">Answer</h2>
+                <span className="rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 font-mono text-xs text-ink-500">
+                  ensemble
                 </span>
               </div>
-              <div className="prose prose-slate max-w-none mb-6">
+              <div className="prose prose-neutral mb-6 max-w-none">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{result.answer}</ReactMarkdown>
               </div>
 
               {result.refined_prompt && (
-                <p className="text-xs text-slate-500 mb-6 flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-purple-500" />
+                <p className="mb-6 flex items-center gap-1 text-xs text-ink-500">
+                  <Sparkles className="h-3.5 w-3.5" />
                   Your prompt was automatically optimized before sending it to the providers.
                 </p>
               )}
 
               {/* Compact metrics row - sustainability as small bonus */}
-              <div className="pt-6 border-t border-slate-200">
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
-                  <div>
-                    <div className="text-xl font-bold text-purple-600">
-                      {(result.metrics.accuracy * 100).toFixed(0)}%
-                    </div>
-                    <div className="text-xs text-slate-500">Confidence</div>
-                  </div>
-                  <div>
-                    <div className="text-xl font-bold text-blue-600">
-                      {result.metrics.latency_s.toFixed(2)}s
-                    </div>
-                    <div className="text-xs text-slate-500">Latency</div>
-                  </div>
-                  <div>
-                    <div className="text-xl font-bold text-emerald-600">
-                      {result.metrics.carbon_saved_g.toFixed(2)}g
-                    </div>
-                    <div className="text-xs text-slate-500">CO₂ Saved</div>
-                  </div>
-                  <div>
-                    <div className="text-xl font-bold text-orange-600">
-                      {result.metrics.emissions_g.toFixed(4)}g
-                    </div>
-                    <div className="text-xs text-slate-500">Emissions</div>
-                  </div>
-                  {typeof result.deep_review_confidence === "number" && (
-                    <div>
-                      <div className="text-xl font-bold text-rose-600">
-                        {(result.deep_review_confidence * 100).toFixed(0)}%
-                      </div>
-                      <div className="text-xs text-slate-500">Deep Review Confidence</div>
-                    </div>
-                  )}
-                  {typeof result.token_savings?.tokens_saved_pct === "number" && (
-                    <div>
-                      <div className="text-xl font-bold text-indigo-600">
-                        {result.token_savings.tokens_saved_pct.toFixed(0)}%
-                      </div>
-                      <div className="text-xs text-slate-500">Prompt Tokens Saved</div>
-                    </div>
-                  )}
+              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-ink-200 bg-ink-200 text-center md:grid-cols-5">
+                <div className="bg-white p-3">
+                  <dd
+                    className="font-mono text-lg text-ink-700"
+                    title="The top candidate's score for source support, bias and clarity. It is not a measure of factual correctness."
+                  >
+                    {(result.metrics.accuracy * 100).toFixed(0)}%
+                  </dd>
+                  <dt className="text-xs text-ink-500">Top score</dt>
                 </div>
-              </div>
+                <div className="bg-white p-3">
+                  <dd className="font-mono text-lg text-ink-700">{result.metrics.latency_s.toFixed(2)}s</dd>
+                  <dt className="text-xs text-ink-500">Latency</dt>
+                </div>
+                <div className="bg-white p-3">
+                  <dd className="font-mono text-lg text-ink-700">{result.metrics.carbon_saved_g.toFixed(2)}g</dd>
+                  <dt className="text-xs text-ink-500">CO₂ saved (est.)</dt>
+                </div>
+                <div className="bg-white p-3">
+                  <dd className="font-mono text-lg text-ink-700">{result.metrics.emissions_g.toFixed(4)}g</dd>
+                  <dt className="text-xs text-ink-500">Emissions (est.)</dt>
+                </div>
+                {typeof result.deep_review_confidence === "number" && (
+                  <div className="bg-white p-3">
+                    <dd className="font-mono text-lg text-ink-700">
+                      {(result.deep_review_confidence * 100).toFixed(0)}%
+                    </dd>
+                    <dt className="text-xs text-ink-500">Deep Review</dt>
+                  </div>
+                )}
+                {typeof result.token_savings?.tokens_saved_pct === "number" && (
+                  <div className="bg-white p-3">
+                    <dd className="font-mono text-lg text-ink-700">
+                      {result.token_savings.tokens_saved_pct.toFixed(0)}%
+                    </dd>
+                    <dt className="text-xs text-ink-500">Prompt tokens saved</dt>
+                  </div>
+                )}
+              </dl>
             </div>
           </motion.section>
         )}
       </AnimatePresence>
 
-      {/* Features Section - Multi-LLM Focus */}
-      <section className="py-16">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl font-bold text-slate-900 mb-4">Why MultiLLM?</h2>
-          <p className="text-slate-600 max-w-2xl mx-auto">
-            Single models hallucinate. Ensembles don&apos;t. We run your prompt across multiple providers and score every response.
+      {/* Features */}
+      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto mb-12 max-w-2xl text-center">
+          <p className="eyebrow mb-3">Why MultiLLM</p>
+          <h2 className="text-3xl font-semibold tracking-tight text-ink-700">
+            A single model can be wrong and sound sure.
+          </h2>
+          <p className="mt-3 text-ink-500">
+            Running the same prompt through several models, and scoring each answer, makes disagreement visible instead
+            of hidden.
           </p>
         </div>
-        
-        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+
+        <div className="grid gap-4 md:grid-cols-3">
           {[
             {
               icon: Brain,
-              title: "Ensemble Intelligence",
-              description: "Run one prompt across OpenAI, Gemini, Mistral, and local models simultaneously"
+              title: "Ensemble intelligence",
+              description: "Run one prompt across OpenAI, Gemini, Mistral, and local models simultaneously.",
             },
             {
               icon: Target,
-              title: "Automatic Best Selection",
-              description: "Source-grounded scoring picks the most accurate, least biased answer every time"
+              title: "Scored, then merged",
+              description:
+                "Each candidate is scored on source support, bias and clarity, then merged into one cited answer.",
             },
             {
               icon: Layers,
-              title: "Multi-Provider Redundancy",
-              description: "If one provider fails, the ensemble continues. No single point of failure."
-            }
+              title: "Survives provider failures",
+              description: "If one provider fails or times out, the ensemble continues with the rest.",
+            },
           ].map((feature, index) => {
             const Icon = feature.icon;
             return (
               <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                whileHover={{ scale: 1.05, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-                className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-all"
+                key={feature.title}
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.4, delay: index * 0.08 }}
+                className="surface p-6"
               >
-                <Icon className="w-12 h-12 text-purple-600 mb-4" />
-                <h3 className="text-xl font-semibold text-slate-900 mb-2">{feature.title}</h3>
-                <p className="text-slate-600">{feature.description}</p>
+                <span className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 bg-ink-50">
+                  <Icon className="h-4 w-4 text-ink-700" />
+                </span>
+                <h3 className="font-semibold tracking-tight text-ink-700">{feature.title}</h3>
+                <p className="mt-1.5 text-sm text-ink-500">{feature.description}</p>
               </motion.div>
             );
           })}
         </div>
       </section>
 
-      {/* Technical Details */}
-      <section className="py-16 bg-slate-50 rounded-2xl">
-        <div className="max-w-6xl mx-auto px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-slate-900 mb-4">How It Works</h2>
-            <p className="text-slate-600 max-w-2xl mx-auto">
-              Transparent ensemble pipeline — you see every candidate, every score, every source.
+      {/* How it works */}
+      <section className="border-y border-ink-200 bg-ink-50">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+          <div className="mx-auto mb-12 max-w-2xl text-center">
+            <p className="eyebrow mb-3">How it works</p>
+            <h2 className="text-3xl font-semibold tracking-tight text-ink-700">
+              Every candidate and score, available through the API.
+            </h2>
+            <p className="mt-3 text-ink-500">
+              The API returns each model&apos;s own answer and scores alongside the merged one. This page shows only the
+              merged answer.
             </p>
           </div>
-          
-          <div className="grid md:grid-cols-4 gap-6">
+
+          <ol className="grid gap-4 md:grid-cols-4">
             {[
-              { step: "1", title: "Parallel Query", desc: "Your prompt sent to all configured providers at once" },
-              { step: "2", title: "Source Retrieval", desc: "Relevant docs fetched per provider for grounding" },
-              { step: "3", title: "Multi-Dimensional Scoring", desc: "Source support, bias detection, clarity scored per candidate" },
-              { step: "4", title: "Best Answer Returned", desc: "Highest-scoring response delivered with full traceability" }
-            ].map((item, index) => (
-              <div key={index} className="text-center p-4">
-                <div className="w-14 h-14 bg-purple-600 text-white rounded-full flex items-center justify-center mx-auto mb-3 font-bold text-xl">
-                  {item.step}
-                </div>
-                <h3 className="text-lg font-semibold text-slate-900 mb-1">{item.title}</h3>
-                <p className="text-sm text-slate-600">{item.desc}</p>
-              </div>
+              { step: "01", title: "Parallel query", desc: "Your prompt is sent to all configured providers at once." },
+              { step: "02", title: "Source retrieval", desc: "Relevant documents are retrieved for grounding." },
+              {
+                step: "03",
+                title: "Scoring",
+                desc: "Source support, bias and clarity are scored for each candidate.",
+              },
+              {
+                step: "04",
+                title: "One answer",
+                desc: "A merged, cited answer is returned, with every candidate and score available.",
+              },
+            ].map((item) => (
+              <li key={item.step} className="surface p-5">
+                <span className="font-mono text-xs text-ink-400">{item.step}</span>
+                <h3 className="mt-2 font-semibold tracking-tight text-ink-700">{item.title}</h3>
+                <p className="mt-1 text-sm text-ink-500">{item.desc}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
       {/* Test Results teaser */}
-      <section className="py-16">
-        <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-8 text-center">
-          <div className="flex items-center justify-center gap-2 mb-3">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <h2 className="text-2xl font-bold text-slate-900">Tested, honestly</h2>
+      <section className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
+        <div className="surface p-8 text-center">
+          <div className="mb-3 flex items-center justify-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+            <h2 className="text-xl font-semibold tracking-tight text-ink-700">Tested, honestly</h2>
           </div>
-          <p className="text-slate-600 max-w-xl mx-auto mb-6">
-            98/98 unit tests passing, and a from-scratch-trained scoring model with 0.007 avg. error — plus the
+          <p className="mx-auto mb-5 max-w-xl text-ink-500">
+            All unit tests passing, and a from-scratch-trained scoring model with 0.007 avg. error — plus the
             parts that didn&apos;t come out great, unedited.
           </p>
-          <a href="/test-results" className="text-purple-600 font-semibold hover:text-purple-700 inline-flex items-center gap-1">
-            See the real numbers <ArrowRight className="w-4 h-4" />
-          </a>
+          <Link
+            href="/test-results"
+            className="inline-flex items-center gap-1 text-sm font-medium text-ink-700 hover:underline"
+          >
+            See the real numbers <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="text-center py-16 bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl">
-        <h2 className="text-3xl font-bold text-slate-900 mb-4">Stop Guessing. Start Ensembling.</h2>
-        <p className="text-slate-600 mb-8 max-w-2xl mx-auto">
-          Get better answers by running every prompt across multiple LLMs and automatically selecting the best one.
-        </p>
-        <a
-          href="#try-it"
-          className="inline-flex bg-purple-600 hover:bg-purple-700 text-white px-8 py-4 rounded-xl font-semibold transition-colors items-center gap-2 mx-auto"
-        >
-          Try MultiLLM Free
-          <ArrowRight className="w-5 h-5" />
-        </a>
-        <p className="text-sm text-slate-500 mt-4">
-          Free to try, no account needed. Looking at Pro or Enterprise?{" "}
-          <a href="/pricing" className="text-purple-600 underline">See pricing</a>.
-        </p>
+      {/* CTA */}
+      <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:px-8">
+        <div className="rounded-2xl bg-ink-700 px-6 py-16 text-center">
+          <h2 className="text-3xl font-semibold tracking-tight text-white">Stop guessing which model to trust.</h2>
+          <p className="mx-auto mt-3 max-w-xl text-ink-300">
+            Run every prompt across multiple LLMs and get one scored, cited answer.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="#try-it"
+              className="btn bg-white text-ink-700 hover:bg-ink-100"
+            >
+              Try it free
+              <ArrowRight className="h-4 w-4" />
+            </a>
+            <Link href="/docs" className="btn border border-white/20 text-white hover:bg-white/10">
+              Read the docs
+            </Link>
+          </div>
+          <p className="mt-5 text-sm text-ink-400">
+            Free to try, no account needed. Looking at Pro or Enterprise?{" "}
+            <Link href="/pricing" className="text-white underline underline-offset-2">
+              See pricing
+            </Link>
+            .
+          </p>
+        </div>
       </section>
     </div>
   );

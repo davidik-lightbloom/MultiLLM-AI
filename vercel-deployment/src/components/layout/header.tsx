@@ -4,6 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 
+const NAV_LINKS = [
+  { href: "/docs", label: "Docs" },
+  { href: "/pricing", label: "Pricing" },
+];
+
 export default function Header() {
   const pathname = usePathname();
   const { user, demoMode } = useAuth();
@@ -13,43 +18,63 @@ export default function Header() {
   }
 
   return (
-    <header className="bg-white shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="text-2xl font-bold text-purple-600">MultiLLM</span>
-        </Link>
-        <nav className="flex items-center gap-6">
-          <Link href="/" className="text-slate-700 hover:text-purple-600 font-medium">
-            Home
-          </Link>
-          <Link href="/pricing" className="text-slate-700 hover:text-purple-600 font-medium">
-            Pricing
-          </Link>
-          <Link href="/dashboard" className="text-slate-700 hover:text-purple-600 font-medium">
-            Dashboard
-          </Link>
-          {user ? (
-            <Link
-              href="/dashboard"
-              className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+    <header className="sticky top-0 z-40 border-b border-ink-200 bg-white/80 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-8">
+          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight text-ink-700">
+            <span
+              aria-hidden
+              className="flex h-6 w-6 items-center justify-center rounded-md bg-ink-700 font-mono text-[11px] font-bold text-white"
             >
-              Dashboard
-            </Link>
-          ) : (
-            <Link
-              href="/login"
-              className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
-            >
-              Sign In
-            </Link>
-          )}
+              M
+            </span>
+            MultiLLM
+          </Link>
+          <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
+            {NAV_LINKS.map((link) => {
+              const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                    active ? "text-ink-700" : "text-ink-500 hover:text-ink-700"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-2">
           {demoMode && (
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 text-amber-700 rounded-full text-xs font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+            <span className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
               Demo
             </span>
           )}
-        </nav>
+          {/* Docs/Pricing stay reachable on phones, where the nav above is hidden. */}
+          <Link href="/docs" className="px-2 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:hidden">
+            Docs
+          </Link>
+          {user ? (
+            <Link href="/dashboard" className="btn-primary">
+              Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" className="hidden px-3 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:inline-block">
+                Sign in
+              </Link>
+              <Link href="/#try-it" className="btn-primary">
+                Try it free
+              </Link>
+            </>
+          )}
+        </div>
       </div>
     </header>
   );

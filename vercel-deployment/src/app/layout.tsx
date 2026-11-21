@@ -1,4 +1,4 @@
-import { Inter } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ReactQueryProvider } from "@/components/providers/react-query-provider";
 import { AuthProvider } from "@/components/auth/AuthProvider";
@@ -10,7 +10,8 @@ import StagingBanner from "@/components/layout/staging-banner";
 import BetaBanner from "@/components/layout/beta-banner";
 import { SITE_URL, GOOGLE_SITE_VERIFICATION } from "@/lib/siteUrl";
 
-const inter = Inter({ subsets: ["latin"] });
+const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 const DESCRIPTION = "One prompt. Multiple LLMs. The best answer, automatically selected.";
 
@@ -55,14 +56,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body className={`${geistSans.variable} ${geistMono.variable} font-sans`}>
         <AuthProvider>
           <AuthHashHandler />
           <ReactQueryProvider>
             <StagingBanner />
             <BetaBanner />
             <Header />
-            <main className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100">
+            <main className="min-h-screen bg-white">
               {children}
             </main>
             <Footer />

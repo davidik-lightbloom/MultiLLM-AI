@@ -3,25 +3,76 @@
 import Link from "next/link";
 import { CONTACT_EMAIL } from "@/lib/contact";
 
+const COLUMNS: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { href: "/#try-it", label: "Try it" },
+      { href: "/pricing", label: "Pricing" },
+      { href: "/dashboard", label: "Dashboard" },
+    ],
+  },
+  {
+    title: "Developers",
+    links: [
+      { href: "/docs", label: "Quickstart" },
+      { href: "/docs/api", label: "Query API" },
+      { href: "/docs/streaming", label: "Streaming" },
+      { href: "/docs/errors", label: "Errors & limits" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { href: `mailto:${CONTACT_EMAIL}`, label: "Contact", external: true },
+      { href: "/test-results", label: "Test results" },
+    ],
+  },
+];
+
 export default function Footer() {
   return (
-    <footer className="bg-slate-900 text-slate-400">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+    <footer className="border-t border-ink-200 bg-ink-50">
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
           <div>
-            <p className="text-white font-semibold">MultiLLM</p>
-            <p className="text-sm mt-1">Unified sustainable AI platform</p>
+            <p className="flex items-center gap-2 font-semibold tracking-tight text-ink-700">
+              <span
+                aria-hidden
+                className="flex h-6 w-6 items-center justify-center rounded-md bg-ink-700 font-mono text-[11px] font-bold text-white"
+              >
+                M
+              </span>
+              MultiLLM
+            </p>
+            <p className="mt-3 max-w-xs text-sm text-ink-500">
+              One answer from several models. If one provider goes down, the rest keep answering.
+            </p>
           </div>
-          <div className="text-sm flex flex-col md:items-end gap-2">
-            <div className="flex gap-4">
-              <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-white transition-colors">Contact</a>
-              <Link href="/pricing" className="hover:text-white transition-colors">Pricing</Link>
-              <Link href="/test-results" className="hover:text-white transition-colors">Test Results</Link>
+          {COLUMNS.map((column) => (
+            <div key={column.title}>
+              <p className="eyebrow mb-3">{column.title}</p>
+              <ul className="space-y-2 text-sm">
+                {column.links.map((link) => (
+                  <li key={link.label}>
+                    {link.external ? (
+                      <a href={link.href} className="text-ink-500 transition-colors hover:text-ink-700">
+                        {link.label}
+                      </a>
+                    ) : (
+                      <Link href={link.href} className="text-ink-500 transition-colors hover:text-ink-700">
+                        {link.label}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p>© {new Date().getFullYear()} MultiLLM. All rights reserved.</p>
-            <p>Zero-carbon · Privacy-first · Multi-language</p>
-          </div>
+          ))}
         </div>
+        <p className="mt-10 border-t border-ink-200 pt-6 text-xs text-ink-500">
+          © {new Date().getFullYear()} MultiLLM. All rights reserved.
+        </p>
       </div>
     </footer>
   );

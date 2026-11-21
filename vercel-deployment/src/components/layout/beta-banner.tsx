@@ -9,9 +9,9 @@ import { CONTACT_EMAIL } from "@/lib/contact";
 // pretending otherwise, and it doubles as a contact CTA.
 export default function BetaBanner() {
   return (
-    <div className="sticky top-0 z-50 w-full bg-purple-600 text-white text-center text-xs font-semibold py-1.5 tracking-wide">
+    <div className="w-full bg-ink-700 px-4 py-1.5 text-center text-xs font-medium text-white">
       MultiLLM is in open beta —{" "}
-      <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2 hover:text-purple-100">
+      <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2 hover:text-ink-300">
         questions or feedback? Contact us
       </a>
     </div>

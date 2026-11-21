@@ -6,4 +6,41 @@
   html {
     scroll-behavior: smooth;
   }
+
+  body {
+    @apply bg-white text-ink-700 antialiased;
+  }
+
+  ::selection {
+    @apply bg-ink-700 text-white;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent-500 ring-offset-2 ring-offset-white;
+  }
+}
+
+@layer components {
+  /* Shared building blocks so pages stay visually consistent. */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-ink-700 text-white hover:bg-ink-600/90 disabled:hover:bg-ink-700;
+  }
+  .btn-secondary {
+    @apply btn border border-ink-200 bg-white text-ink-700 hover:border-ink-300 hover:bg-ink-50;
+  }
+  .surface {
+    @apply rounded-xl border border-ink-200 bg-white;
+  }
+  .eyebrow {
+    @apply font-mono text-xs uppercase tracking-wider text-ink-500;
+  }
+  /* A faint dotted grid used behind hero sections. */
+  .bg-grid {
+    background-image: radial-gradient(circle at 1px 1px, rgb(0 0 0 / 0.08) 1px, transparent 0);
+    background-size: 24px 24px;
+    mask-image: linear-gradient(to bottom, black 40%, transparent);
+  }
 }
