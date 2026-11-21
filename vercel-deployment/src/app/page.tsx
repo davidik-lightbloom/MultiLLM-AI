@@ -9,6 +9,9 @@ import { toast } from "react-hot-toast";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { SustainabilityMetrics } from "@/types/multi-llm";
+import ConsensusPanel from "@/components/query/ConsensusPanel";
+import CopyAsMenu from "@/components/query/CopyAsMenu";
+import type { Candidate, ProviderFailure } from "@/lib/consensus";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { consumeEnsembleStream } from "@/lib/consumeSseStream";
 import { estimateQueryCost, formatCostEstimate } from "@/lib/costEstimator";
@@ -56,6 +59,14 @@ export default function HomePage() {
         deep_review_confidence?: number | null;
         refined_prompt?: string | null;
         token_savings?: { tokens_saved_pct?: number } | null;
+        // Per-model answers and any failures, straight from the stream's
+        // final `done` event, for the "see all model answers" panel.
+        candidates: Candidate[];
+        provider_failures: ProviderFailure[];
+        routing: { category?: string; mode?: string } | null;
+        // What produced this result, so "Copy as code" reproduces it exactly
+        // even if the visitor has since changed the inputs above.
+        request: { prompt: string; mode: "fast" | "deep"; localOnly: boolean };
       }
   >(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -217,6 +228,10 @@ export default function HomePage() {
         deep_review_confidence: finalPayload.confidence_score,
         refined_prompt: finalPayload.refined_prompt,
         token_savings: finalPayload.token_savings,
+        candidates: Array.isArray(finalPayload.candidates) ? finalPayload.candidates : [],
+        provider_failures: Array.isArray(finalPayload.provider_failures) ? finalPayload.provider_failures : [],
+        routing: finalPayload.routing ?? null,
+        request: { prompt: text, mode, localOnly },
       });
 
       queryClient.invalidateQueries({ queryKey: ['user-stats'] });
@@ -241,11 +256,11 @@ export default function HomePage() {
       <section className="relative overflow-hidden border-b border-ink-200">
         <div aria-hidden className="bg-grid pointer-events-none absolute inset-0" />
         <div className="relative mx-auto max-w-3xl px-4 pb-16 pt-16 text-center sm:px-6 sm:pt-24">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-          >
+          {/* initial={false}: render the final state on the server. An
+              opacity-0 initial state leaves the headline invisible until
+              JavaScript hydrates, which delays first paint and shows nothing
+              at all to a client that never runs the script. */}
+          <motion.div initial={false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
             <Link
               href="/docs"
               className="inline-flex items-center gap-2 rounded-full border border-ink-200 bg-white px-3 py-1 text-xs text-ink-500 transition-colors hover:border-ink-300 hover:text-ink-700"
@@ -274,7 +289,7 @@ export default function HomePage() {
           {/* Query input */}
           <motion.div
             id="try-it"
-            initial={{ opacity: 0, y: 12 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.1 }}
             className="mt-10 scroll-mt-24"
@@ -474,9 +489,16 @@ export default function HomePage() {
             <div className="surface p-6 sm:p-8">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-lg font-semibold tracking-tight text-ink-700">Answer</h2>
-                <span className="rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 font-mono text-xs text-ink-500">
-                  ensemble
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 font-mono text-xs text-ink-500">
+                    ensemble
+                  </span>
+                  <CopyAsMenu
+                    prompt={result.request.prompt}
+                    mode={result.request.mode}
+                    localOnly={result.request.localOnly}
+                  />
+                </div>
               </div>
               <div className="prose prose-neutral mb-6 max-w-none">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{result.answer}</ReactMarkdown>
@@ -489,8 +511,14 @@ export default function HomePage() {
                 </p>
               )}
 
+              <ConsensusPanel
+                candidates={result.candidates}
+                failures={result.provider_failures}
+                routing={result.routing}
+              />
+
               {/* Compact metrics row - sustainability as small bonus */}
-              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-ink-200 bg-ink-200 text-center md:grid-cols-5">
+              <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-ink-200 bg-ink-200 text-center md:grid-cols-5">
                 <div className="bg-white p-3">
                   <dd
                     className="font-mono text-lg text-ink-700"
@@ -593,11 +621,11 @@ export default function HomePage() {
           <div className="mx-auto mb-12 max-w-2xl text-center">
             <p className="eyebrow mb-3">How it works</p>
             <h2 className="text-3xl font-semibold tracking-tight text-ink-700">
-              Every candidate and score, available through the API.
+              Every candidate, every score.
             </h2>
             <p className="mt-3 text-ink-500">
-              The API returns each model&apos;s own answer and scores alongside the merged one. This page shows only the
-              merged answer.
+              Open &quot;See all model answers&quot; under any result to read what each model said and how it was scored.
+              The API returns the same data.
             </p>
           </div>
 
