@@ -49,7 +49,7 @@ const STAGE_LABELS: Record<string, string> = {
 const LOCAL_ONLY_STORAGE_KEY = "multillm_local_only_mode";
 
 export default function HomePage() {
-  const { user, updatePreferences } = useAuth();
+  const { user, updatePreferences, refreshUser } = useAuth();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<
     | null
@@ -235,6 +235,9 @@ export default function HomePage() {
       });
 
       queryClient.invalidateQueries({ queryKey: ['user-stats'] });
+      // A query spends a credit; re-read the profile so the header's credits
+      // meter shows the new balance instead of the one from sign-in.
+      if (user) void refreshUser().catch(() => {});
 
     } catch (error) {
       toast.error(`Query failed: ${(error as Error).message}`, { id: toastId });

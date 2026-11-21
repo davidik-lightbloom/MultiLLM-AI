@@ -51,3 +51,39 @@ export function decideCreditReset(params: {
   }
   return { shouldReset: true, newAllowance: PLAN_CREDIT_ALLOWANCES[params.plan] ?? PLAN_CREDIT_ALLOWANCES.free };
 }
+
+export interface CreditStatus {
+  /** Whole credits left, never negative. */
+  remaining: number;
+  /** Below this share of the plan's allowance the meter warns. */
+  low: boolean;
+  empty: boolean;
+  /** e.g. "82 credits left", "1 credit left", "Out of credits". */
+  label: string;
+}
+
+// Warn when under a fifth of the plan's monthly allowance is left. (The
+// low-credits *email* fires later, under 10% -- see lifecycleEmails.ts -- so
+// the on-screen hint arrives first.)
+const LOW_CREDIT_FRACTION = 0.2;
+
+/**
+ * Turns a profile's credit balance into what the credits meter shows. Pure,
+ * so the thresholds and wording are tested. Tolerates a missing or garbage
+ * balance (treated as 0) and an unknown plan (falls back to the free
+ * allowance) rather than showing "NaN credits left".
+ */
+export function describeCredits(credits: number | null | undefined, plan: PlanId | string | null | undefined): CreditStatus {
+  const remaining = Number.isFinite(credits) ? Math.max(0, Math.floor(credits as number)) : 0;
+  const allowance =
+    (plan && Object.prototype.hasOwnProperty.call(PLAN_CREDIT_ALLOWANCES, plan)
+      ? PLAN_CREDIT_ALLOWANCES[plan as PlanId]
+      : undefined) ?? PLAN_CREDIT_ALLOWANCES.free;
+
+  const empty = remaining === 0;
+  const low = !empty && remaining < allowance * LOW_CREDIT_FRACTION;
+  const label = empty
+    ? "Out of credits"
+    : `${remaining.toLocaleString("en-US")} ${remaining === 1 ? "credit" : "credits"} left`;
+  return { remaining, low, empty, label };
+}

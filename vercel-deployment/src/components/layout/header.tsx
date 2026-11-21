@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
+import CreditsMeter from "@/components/layout/CreditsMeter";
 
 const NAV_LINKS = [
   { href: "/tools", label: "Tools" },
@@ -65,9 +66,12 @@ export default function Header() {
             Docs
           </Link>
           {user ? (
-            <Link href="/dashboard" className="btn-primary">
-              Dashboard
-            </Link>
+            <>
+              <CreditsMeter />
+              <Link href="/dashboard" className="btn-primary">
+                Dashboard
+              </Link>
+            </>
           ) : (
             <>
               <Link href="/login" className="hidden px-3 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:inline-block">

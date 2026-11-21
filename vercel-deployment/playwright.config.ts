@@ -9,6 +9,11 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
   fullyParallel: false,
+  // One worker: every spec talks to the same single app instance (often a
+  // `next dev` server that compiles pages on demand). Several browsers at once
+  // overload it and tests time out at random -- the same specs pass reliably
+  // run one at a time.
+  workers: 1,
   retries: 1,
   reporter: "list",
   use: {

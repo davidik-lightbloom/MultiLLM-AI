@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import CreditsMeter from "@/components/layout/CreditsMeter";
 
 const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
@@ -77,6 +78,7 @@ export default function DashboardHeader() {
               </span>
             )}
             <span className="hidden text-sm capitalize text-ink-500 sm:inline">{user?.profile?.plan || "Free"}</span>
+            <CreditsMeter />
             <div
               aria-hidden
               className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-100 text-sm font-medium text-ink-700"
