@@ -596,23 +596,19 @@ export default function HomePage() {
               title: "Survives provider failures",
               description: "If one provider fails or times out, the ensemble continues with the rest.",
             },
-          ].map((feature, index) => {
+          ].map((feature) => {
             const Icon = feature.icon;
             return (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: index * 0.08 }}
-                className="surface p-6"
-              >
+              // A plain div, not a scroll-triggered fade-in: that rendered the
+              // cards at opacity 0 on the server, so they stayed invisible
+              // without JavaScript and to any crawler that doesn't scroll.
+              <div key={feature.title} className="surface p-6">
                 <span className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 bg-ink-50">
                   <Icon className="h-4 w-4 text-ink-700" />
                 </span>
                 <h3 className="font-semibold tracking-tight text-ink-700">{feature.title}</h3>
                 <p className="mt-1.5 text-sm text-ink-500">{feature.description}</p>
-              </motion.div>
+              </div>
             );
           })}
         </div>

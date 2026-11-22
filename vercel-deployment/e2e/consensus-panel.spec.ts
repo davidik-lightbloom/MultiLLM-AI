@@ -192,5 +192,18 @@ test.describe("home page load", () => {
       });
       expect(effectiveOpacity).toBe(1);
     });
+
+    test("the feature cards below the fold are also in the HTML at full opacity", async ({ page }) => {
+      await page.goto("/");
+      // Scroll-triggered fade-ins render at opacity 0 until JavaScript runs.
+      const card = page.getByRole("heading", { name: "Survives provider failures" });
+      await expect(card).toHaveCount(1);
+      const effectiveOpacity = await card.evaluate((el) => {
+        let o = 1;
+        for (let n: Element | null = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+        return o;
+      });
+      expect(effectiveOpacity).toBe(1);
+    });
   });
 });
