@@ -365,3 +365,112 @@ def test_decision_header_is_single_line_ascii():
 def test_decision_header_survives_a_non_numeric_confidence():
     value = main._decision_header("fast", 2, routing={"category": "code", "confidence": None})
     assert "confidence=?" in value
+
+
+# --- providers_only (per-request provider allowlist) -------------------------
+
+def _named_provider(name):
+    return type("FakeProvider", (), {"name": name, "model": f"{name}-model", "size": lambda self: 1})()
+
+
+def _stub_named_providers(monkeypatch, names):
+    stack = [_named_provider(n) for n in names]
+    monkeypatch.setattr(main, "providers", stack)
+    return stack
+
+
+def test_providers_only_keeps_only_matching_providers_case_insensitively(monkeypatch):
+    _stub_named_providers(monkeypatch, ["Google Gemini", "Mistral", "Groq (OpenAI API)"])
+    request = main.QueryRequest(prompt="hi", providers_only=["GEMINI", "groq"])
+
+    resolved = main._resolve_request_providers(request)
+
+    assert [p.name for p in resolved] == ["Google Gemini", "Groq (OpenAI API)"]
+
+
+def test_providers_only_unset_or_empty_leaves_every_provider(monkeypatch):
+    _stub_named_providers(monkeypatch, ["Google Gemini", "Mistral"])
+    for value in (None, [], ["", "   "]):
+        resolved = main._resolve_request_providers(main.QueryRequest(prompt="hi", providers_only=value))
+        assert [p.name for p in resolved] == ["Google Gemini", "Mistral"], value
+
+
+def test_providers_only_that_matches_nothing_is_a_400_not_a_silent_fallback(monkeypatch):
+    _stub_named_providers(monkeypatch, ["Google Gemini", "Mistral"])
+    called = {"ensemble": False}
+    monkeypatch.setattr(main, "build_ensemble_answer", lambda **kw: called.update(ensemble=True))
+    client = TestClient(main.app)
+
+    resp = client.post(
+        "/api/query",
+        json={"prompt": "hello", "providers_only": ["openai"]},
+        headers=AUTH_HEADERS,
+    )
+
+    assert resp.status_code == 400
+    detail = resp.json()["detail"]
+    assert "openai" in detail
+    # Tells the caller what IS configured, so the mistake is fixable.
+    assert "Google Gemini" in detail and "Mistral" in detail
+    assert called["ensemble"] is False  # no provider was ever called
+
+
+def test_providers_only_that_matches_nothing_is_a_plain_400_on_the_stream_endpoint_too(monkeypatch):
+    # The Next layer turns a 400 into INVALID_REQUEST, but only if the
+    # rejection arrives as a normal HTTP response *before* any SSE starts.
+    _stub_named_providers(monkeypatch, ["Google Gemini"])
+    client = TestClient(main.app)
+
+    resp = client.post(
+        "/api/query/stream",
+        json={"prompt": "hello", "providers_only": ["openai"]},
+        headers=AUTH_HEADERS,
+    )
+
+    assert resp.status_code == 400
+    assert resp.headers["content-type"].startswith("application/json")
+
+
+def test_providers_only_passes_only_the_filtered_providers_to_the_ensemble(monkeypatch):
+    _stub_named_providers(monkeypatch, ["Google Gemini", "Mistral"])
+    captured = {}
+
+    def fake_build_ensemble_answer(**kwargs):
+        captured["names"] = [p.name for p in kwargs["providers"]]
+        return "answer", [], {}, None
+
+    monkeypatch.setattr(main, "build_ensemble_answer", fake_build_ensemble_answer)
+    client = TestClient(main.app)
+
+    resp = client.post(
+        "/api/query",
+        json={"prompt": "hello", "providers_only": ["mistral"]},
+        headers=AUTH_HEADERS,
+    )
+
+    assert resp.status_code == 200
+    assert captured["names"] == ["Mistral"]
+
+
+def test_providers_only_is_ignored_in_local_only_mode(monkeypatch):
+    # local_only builds its own single-provider stack; an allowlist that would
+    # match nothing there must not turn into a 400.
+    local = _named_provider("Local TinyGPT (from scratch)")
+    monkeypatch.setattr(main, "build_provider_stack", lambda **kwargs: [local])
+    request = main.QueryRequest(prompt="hi", local_only=True, providers_only=["openai"])
+
+    assert main._resolve_request_providers(request) == [local]
+
+
+def test_unenforced_cost_and_latency_fields_are_accepted_without_a_422(monkeypatch):
+    _stub_named_providers(monkeypatch, ["Google Gemini"])
+    monkeypatch.setattr(main, "build_ensemble_answer", lambda **kw: ("answer", [], {}, None))
+    client = TestClient(main.app)
+
+    resp = client.post(
+        "/api/query",
+        json={"prompt": "hello", "max_cost_usd": 0.01, "max_latency_ms": 5000},
+        headers=AUTH_HEADERS,
+    )
+
+    assert resp.status_code == 200
