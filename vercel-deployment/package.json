@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "verify:stack": "python scripts/verify-stack/run.py",
+    "smoke": "python scripts/smoke/smoke.py",
     "db:generate-types": "npx supabase gen types typescript --project-id $SUPABASE_PROJECT_ID > src/types/supabase.ts"
   },
   "dependencies": {
