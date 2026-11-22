@@ -2,6 +2,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/client';
 import type { Database } from '@/types/supabase';
 import { decideCreditReset } from '@/lib/credits';
 import { escapeLike } from '@/lib/queryHistory';
+import { isMissingShareColumn } from '@/lib/shareLinks';
 
 type Profile = Database['public']['Tables']['profiles']['Row'];
 type ApiKey = Database['public']['Tables']['api_keys']['Row'];
@@ -388,6 +389,94 @@ export async function getQueryById(userId: string, id: string): Promise<Query | 
     .maybeSingle();
   if (error || !data) return null;
   return data;
+}
+
+// --- Share links -----------------------------------------------------------
+// Needs the share_token column from db/migrations/20261122_query_share_token.sql.
+// Every function here reports "unavailable" when that column is missing, so a
+// deployment that turned the flag on before applying the migration fails with a
+// clear message instead of an opaque 500.
+
+export type ShareOutcome =
+  | { ok: true; token: string | null }
+  | { ok: false; reason: 'unavailable' | 'not_found' | 'error' };
+
+function failShare(error: { code?: string; message?: string }): ShareOutcome {
+  return { ok: false, reason: isMissingShareColumn(error) ? 'unavailable' : 'error' };
+}
+
+/**
+ * Makes one of the tenant's queries publicly readable by token, and returns the
+ * token. Idempotent: if the query is already shared, its existing token is
+ * returned and `candidate` is discarded, so a double click never rotates a link
+ * someone already has. Ownership is part of every statement (the server client
+ * bypasses RLS).
+ */
+export async function createQueryShare(userId: string, id: string, candidate: string): Promise<ShareOutcome> {
+  const existing = await supabaseServer
+    .from('queries')
+    .select('id, share_token')
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (existing.error) return failShare(existing.error);
+  if (!existing.data) return { ok: false, reason: 'not_found' };
+  if (existing.data.share_token) return { ok: true, token: existing.data.share_token };
+
+  // `is null` guards the race where two requests both saw "not shared": only
+  // one update matches, the other gets no row back and re-reads the winner.
+  const updated = await supabaseServer
+    .from('queries')
+    .update({ share_token: candidate })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .is('share_token', null)
+    .select('share_token')
+    .maybeSingle();
+  if (updated.error) return failShare(updated.error);
+  if (updated.data?.share_token) return { ok: true, token: updated.data.share_token };
+
+  const winner = await supabaseServer
+    .from('queries')
+    .select('share_token')
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (winner.error) return failShare(winner.error);
+  return winner.data?.share_token ? { ok: true, token: winner.data.share_token } : { ok: false, reason: 'error' };
+}
+
+/** Stops sharing: the old link stops working immediately. */
+export async function revokeQueryShare(userId: string, id: string): Promise<ShareOutcome> {
+  const { data, error } = await supabaseServer
+    .from('queries')
+    .update({ share_token: null })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .select('id')
+    .maybeSingle();
+  if (error) return failShare(error);
+  return data ? { ok: true, token: null } : { ok: false, reason: 'not_found' };
+}
+
+// What a public share page may show. Deliberately narrow: no user ids, no
+// candidates, no sources, no project, no metrics.
+export interface SharedQuery {
+  prompt: string;
+  answer: string;
+  created_at: string;
+}
+
+/** Looks a query up by its share token. Null for an unknown or revoked token,
+ * and also if the column does not exist yet. */
+export async function getSharedQuery(token: string): Promise<SharedQuery | null> {
+  const { data, error } = await supabaseServer
+    .from('queries')
+    .select('prompt, answer, created_at')
+    .eq('share_token', token)
+    .maybeSingle();
+  if (error || !data) return null;
+  return { prompt: data.prompt, answer: data.answer, created_at: data.created_at };
 }
 
 export async function getQueryStats(userId: string): Promise<{

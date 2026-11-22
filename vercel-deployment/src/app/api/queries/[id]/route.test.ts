@@ -104,6 +104,25 @@ describe("GET /api/queries/[id]", () => {
     expect(json).not.toHaveProperty("actor_id");
   });
 
+  it("omits share_token entirely while sharing is switched off", async () => {
+    mocks.getQueryById.mockResolvedValue({ ...ROW, share_token: "SECRETTOKEN" });
+    const json = await (await get(ID)).json();
+    expect(json).not.toHaveProperty("share_token");
+    expect(JSON.stringify(json)).not.toContain("SECRETTOKEN");
+  });
+
+  it("reports the share token (or null) to the owner once sharing is switched on", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SHARE_LINKS", "1");
+    try {
+      mocks.getQueryById.mockResolvedValue({ ...ROW, share_token: "abcDEF123-_abcDEF123-_" });
+      expect((await (await get(ID)).json()).share_token).toBe("abcDEF123-_abcDEF123-_");
+      mocks.getQueryById.mockResolvedValue({ ...ROW }); // column absent or not shared
+      expect((await (await get(ID)).json()).share_token).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("returns empty arrays when candidates or sources were never stored", async () => {
     mocks.getQueryById.mockResolvedValue({ ...ROW, candidates: null, sources: null });
     const json = await (await get(ID)).json();

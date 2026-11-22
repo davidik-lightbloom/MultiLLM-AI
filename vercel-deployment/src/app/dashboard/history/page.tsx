@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Copy, Search } from "lucide-react";
+import { Copy, Link2, Search } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import DashboardHeader from "@/components/layout/dashboard-header";
 import ConsensusPanel from "@/components/query/ConsensusPanel";
 import { formatScore, type Candidate } from "@/lib/consensus";
+import { shareLinksEnabled } from "@/lib/shareLinks";
 
 interface QuerySummary {
   id: string;
@@ -27,6 +28,8 @@ interface QueryDetail {
   prompt: string;
   answer: string;
   candidates: Candidate[];
+  /** Token of the public link, or null when not shared. Only present with sharing on. */
+  share_token: string | null;
 }
 
 type DetailState = QueryDetail | "loading" | "error";
@@ -117,7 +120,13 @@ export default function HistoryPage() {
       const json = await res.json();
       setDetails((prev) => ({
         ...prev,
-        [id]: { id, prompt: json.prompt, answer: json.answer, candidates: json.candidates ?? [] },
+        [id]: {
+          id,
+          prompt: json.prompt,
+          answer: json.answer,
+          candidates: json.candidates ?? [],
+          share_token: json.share_token ?? null,
+        },
       }));
     } catch {
       setDetails((prev) => ({ ...prev, [id]: "error" }));
@@ -130,6 +139,48 @@ export default function HistoryPage() {
       toast.success(`Copied ${what}`);
     } catch {
       toast.error("Couldn't copy to the clipboard");
+    }
+  };
+
+  const setShareToken = (id: string, share_token: string | null) =>
+    setDetails((prev) => {
+      const current = prev[id];
+      return current && typeof current === "object" ? { ...prev, [id]: { ...current, share_token } } : prev;
+    });
+
+  const shareLink = (token: string) => `${window.location.origin}/share/${token}`;
+
+  const share = async (id: string) => {
+    // Sharing publishes the prompt as well as the answer, so say so first.
+    if (
+      !window.confirm(
+        "Anyone with the link will be able to read this prompt and its answer, without signing in. You can stop sharing at any time. Continue?"
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/queries/${id}/share`, { method: "POST" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(res.status === 503 ? "Sharing isn't available yet." : json.error || "Couldn't create the link.");
+      }
+      setShareToken(id, json.token);
+      await navigator.clipboard.writeText(shareLink(json.token)).catch(() => {});
+      toast.success("Link created and copied");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const unshare = async (id: string) => {
+    try {
+      const res = await fetch(`/api/queries/${id}/share`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Couldn't stop sharing. Please try again.");
+      setShareToken(id, null);
+      toast.success("No longer shared");
+    } catch (e) {
+      toast.error((e as Error).message);
     }
   };
 
@@ -236,6 +287,35 @@ export default function HistoryPage() {
                                 <Copy className="h-3.5 w-3.5" />
                                 {detail.id.slice(0, 8)}…
                               </button>
+                              {shareLinksEnabled() &&
+                                (detail.share_token ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => copy(shareLink(detail.share_token!), "share link")}
+                                      className="btn-secondary px-3 py-1.5"
+                                    >
+                                      <Link2 className="h-4 w-4" />
+                                      Copy share link
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => unshare(detail.id)}
+                                      className="btn-secondary px-3 py-1.5"
+                                    >
+                                      Stop sharing
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => share(detail.id)}
+                                    className="btn-secondary px-3 py-1.5"
+                                  >
+                                    <Link2 className="h-4 w-4" />
+                                    Share
+                                  </button>
+                                ))}
                             </div>
                             <ConsensusPanel candidates={detail.candidates} failures={[]} routing={null} />
                           </>

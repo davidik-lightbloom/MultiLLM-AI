@@ -16,6 +16,9 @@ export default function robots(): MetadataRoute.Robots {
           // Auth flows: no search value, and reset links are tokenised.
           "/reset-password",
           "/forgot-password",
+          // Shared answers are meant for whoever holds the link, not for search.
+          // (The page is also noindex; disallowing keeps crawlers from fetching it at all.)
+          "/share",
         ],
       },
     ],

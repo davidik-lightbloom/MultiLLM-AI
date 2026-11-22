@@ -4,6 +4,7 @@ import { resolveCallerTenant } from "@/lib/callerAuth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimiter";
 import { isDemoMode } from "@/lib/demoMode";
 import { isUuid } from "@/lib/queryHistory";
+import { shareLinksEnabled } from "@/lib/shareLinks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,5 +72,8 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     top_provider: row.top_provider,
     candidates: row.candidates ?? [],
     sources: row.sources ?? [],
+    // Only when sharing is switched on: the token of the public link, or null
+    // if the query is not shared. It is the owner's own query, so they may see it.
+    ...(shareLinksEnabled() ? { share_token: row.share_token ?? null } : {}),
   });
 }

@@ -106,6 +106,9 @@ export interface Database {
           sources: Json | null;
           estimated_cost_usd: number;
           created_at: string;
+          // Optional: the column only exists once
+          // db/migrations/20261122_query_share_token.sql has been applied.
+          share_token?: string | null;
         };
         Insert: {
           id?: string;
