@@ -2,6 +2,60 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tokens are space-separated RGB triples so Tailwind can apply alpha
+   (`bg-white/80`, `text-ink-700/60`). tailwind.config.js reads these. */
+:root {
+  color-scheme: light;
+  --surface: 255 255 255;
+  --ink-50: 250 250 250;
+  --ink-100: 245 245 245;
+  --ink-200: 229 229 229;
+  --ink-300: 212 212 212;
+  --ink-400: 163 163 163;
+  --ink-500: 115 115 115;
+  --ink-600: 23 23 23;
+  --ink-700: 10 10 10;
+  --ink-800: 10 10 10;
+  --ink-900: 0 0 0;
+  --slate-600: 82 82 82;
+  --slate-700: 38 38 38;
+  --slate-800: 23 23 23;
+  --slate-900: 10 10 10;
+  --accent-50: 239 246 255;
+  --accent-100: 219 234 254;
+  --accent-400: 82 168 255;
+  --accent-500: 0 112 243;
+  --accent-600: 0 96 209;
+  /* Second hue for gradients only. Analogous to the accent (blue to cyan),
+     never a contrasting purple or pink. */
+  --wash-2: 0 190 220;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface: 10 10 10;
+  --ink-50: 17 17 17;
+  --ink-100: 26 26 26;
+  --ink-200: 46 46 46;
+  --ink-300: 66 66 66;
+  --ink-400: 112 112 112;
+  --ink-500: 161 161 161;
+  --ink-600: 245 245 245;
+  --ink-700: 237 237 237;
+  --ink-800: 237 237 237;
+  --ink-900: 255 255 255;
+  --slate-600: 190 190 190;
+  --slate-700: 215 215 215;
+  --slate-800: 237 237 237;
+  --slate-900: 237 237 237;
+  --accent-50: 0 24 51;
+  --accent-100: 0 36 77;
+  --accent-400: 82 168 255;
+  --accent-500: 50 145 255;
+  --accent-600: 82 168 255;
+  --wash-2: 0 200 230;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -17,6 +71,19 @@
 
   :focus-visible {
     @apply outline-none ring-2 ring-accent-500 ring-offset-2 ring-offset-white;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
@@ -39,8 +106,132 @@
   }
   /* A faint dotted grid used behind hero sections. */
   .bg-grid {
-    background-image: radial-gradient(circle at 1px 1px, rgb(0 0 0 / 0.08) 1px, transparent 0);
+    background-image: radial-gradient(circle at 1px 1px, rgb(var(--ink-700) / 0.1) 1px, transparent 0);
     background-size: 24px 24px;
-    mask-image: linear-gradient(to bottom, black 40%, transparent);
+    mask-image: linear-gradient(to bottom, black 30%, transparent);
+  }
+
+  /* Soft blue-to-cyan light falling from the top edge of the page. Low alpha
+     and dissolved by a mask, so it reads as lighting, not as a banner. */
+  .hero-wash {
+    background:
+      radial-gradient(55% 60% at 50% -10%, rgb(var(--accent-500) / 0.16), transparent 70%),
+      radial-gradient(35% 45% at 88% 0%, rgb(var(--wash-2) / 0.13), transparent 70%),
+      radial-gradient(30% 40% at 10% 5%, rgb(var(--accent-500) / 0.08), transparent 70%);
+    mask-image: linear-gradient(to bottom, black 55%, transparent);
+  }
+  .dark .hero-wash {
+    background:
+      radial-gradient(55% 60% at 50% -10%, rgb(var(--accent-500) / 0.28), transparent 70%),
+      radial-gradient(35% 45% at 88% 0%, rgb(var(--wash-2) / 0.2), transparent 70%),
+      radial-gradient(30% 40% at 10% 5%, rgb(var(--accent-500) / 0.14), transparent 70%);
+  }
+
+  /* One-pixel gradient outline that fades in when the element, or anything
+     inside it, has focus. `data-active` lets a parent force it on (loading). */
+  .gradient-border {
+    position: relative;
+  }
+  .gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgb(var(--accent-500)), rgb(var(--wash-2)) 55%, rgb(var(--ink-300)));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+  .gradient-border:focus-within::before,
+  .gradient-border[data-active="true"]::before {
+    opacity: 1;
+  }
+
+  /* Headline fade: ink to a softer ink. Monochrome on purpose. */
+  .text-fade {
+    background: linear-gradient(180deg, rgb(var(--ink-700)) 30%, rgb(var(--ink-700) / 0.58));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* A line that fades out at both ends, for section dividers. */
+  .hairline {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgb(var(--ink-300)), transparent);
+  }
+
+  /* Always-dark panel (the closing CTA). Fixed colours, not tokens, so it
+     stays a dark slab in both themes. */
+  .panel-dark {
+    color: #ededed;
+    background:
+      radial-gradient(60% 90% at 50% 0%, rgb(0 112 243 / 0.32), transparent 70%),
+      radial-gradient(40% 60% at 90% 100%, rgb(0 190 220 / 0.16), transparent 70%),
+      #0a0a0a;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+
+  /* Provider "lane" used while an ensemble is running and in the diagram. */
+  .lane-track {
+    position: relative;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: rgb(var(--ink-200));
+  }
+  .lane-track > span {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 40%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, rgb(var(--accent-500)), rgb(var(--wash-2)));
   }
 }
+
+/* Typography plugin colours follow the theme. */
+.prose-neutral {
+  --tw-prose-body: rgb(var(--ink-600) / 0.9);
+  --tw-prose-headings: rgb(var(--ink-700));
+  --tw-prose-lead: rgb(var(--ink-500));
+  --tw-prose-links: rgb(var(--accent-500));
+  --tw-prose-bold: rgb(var(--ink-700));
+  --tw-prose-counters: rgb(var(--ink-500));
+  --tw-prose-bullets: rgb(var(--ink-300));
+  --tw-prose-hr: rgb(var(--ink-200));
+  --tw-prose-quotes: rgb(var(--ink-700));
+  --tw-prose-quote-borders: rgb(var(--ink-200));
+  --tw-prose-captions: rgb(var(--ink-500));
+  --tw-prose-code: rgb(var(--ink-700));
+  --tw-prose-pre-code: #ededed;
+  --tw-prose-pre-bg: #0a0a0a;
+  --tw-prose-th-borders: rgb(var(--ink-300));
+  --tw-prose-td-borders: rgb(var(--ink-200));
+}
+
+/* Status tints. Pages use Tailwind's stock red/amber/emerald/blue for
+   alerts; in dark mode swap the pale fills for translucent ones and lift the
+   text so they stay legible without touching every call site. */
+.dark :is(.bg-red-50, .bg-red-100) { background-color: rgb(239 68 68 / 0.12); }
+.dark :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100, .bg-orange-50, .bg-orange-100) {
+  background-color: rgb(245 158 11 / 0.12);
+}
+.dark :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100) { background-color: rgb(16 185 129 / 0.12); }
+.dark :is(.bg-blue-50, .bg-blue-100) { background-color: rgb(59 130 246 / 0.12); }
+.dark :is(.border-red-200, .border-red-300) { border-color: rgb(239 68 68 / 0.3); }
+.dark :is(.border-amber-200, .border-amber-300, .border-yellow-200, .border-orange-200) { border-color: rgb(245 158 11 / 0.3); }
+.dark :is(.border-emerald-200, .border-emerald-300, .border-green-200) { border-color: rgb(16 185 129 / 0.3); }
+.dark :is(.border-blue-200, .border-blue-300) { border-color: rgb(59 130 246 / 0.3); }
+.dark :is(.text-red-600, .text-red-700, .text-red-800) { color: rgb(255 107 107); }
+.dark :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-yellow-700, .text-orange-600, .text-orange-700) {
+  color: rgb(255 191 71);
+}
+.dark :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-green-600, .text-green-700) {
+  color: rgb(61 214 140);
+}
+.dark :is(.text-blue-600, .text-blue-700) { color: rgb(110 175 255); }

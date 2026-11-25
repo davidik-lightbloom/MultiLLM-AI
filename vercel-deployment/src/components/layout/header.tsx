@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import CreditsMeter from "@/components/layout/CreditsMeter";
+import ThemeToggle from "@/components/layout/ThemeToggle";
 
 const NAV_LINKS = [
   { href: "/tools", label: "Tools" },
@@ -13,7 +14,7 @@ const NAV_LINKS = [
 
 export default function Header() {
   const pathname = usePathname();
-  const { user, demoMode } = useAuth();
+  const { user } = useAuth();
 
   if (pathname.startsWith("/dashboard")) {
     return null;
@@ -52,12 +53,6 @@ export default function Header() {
         </div>
 
         <div className="flex items-center gap-2">
-          {demoMode && (
-            <span className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-              Demo
-            </span>
-          )}
           {/* Tools/Docs stay reachable on phones, where the nav above is hidden. */}
           <Link href="/tools" className="px-2 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:hidden">
             Tools
@@ -65,6 +60,7 @@ export default function Header() {
           <Link href="/docs" className="px-2 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:hidden">
             Docs
           </Link>
+          <ThemeToggle />
           {user ? (
             <>
               <CreditsMeter />

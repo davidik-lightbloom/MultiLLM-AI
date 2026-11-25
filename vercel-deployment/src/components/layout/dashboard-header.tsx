@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import CreditsMeter from "@/components/layout/CreditsMeter";
+import ThemeToggle from "@/components/layout/ThemeToggle";
 
 const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
@@ -22,7 +23,7 @@ const NAV_LINKS = [
 ];
 
 export default function DashboardHeader() {
-  const { user, logout, demoMode } = useAuth();
+  const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -71,14 +72,9 @@ export default function DashboardHeader() {
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
-            {demoMode && (
-              <span className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 sm:inline-flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                Demo
-              </span>
-            )}
             <span className="hidden text-sm capitalize text-ink-500 sm:inline">{user?.profile?.plan || "Free"}</span>
             <CreditsMeter />
+            <ThemeToggle />
             <div
               aria-hidden
               className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-100 text-sm font-medium text-ink-700"

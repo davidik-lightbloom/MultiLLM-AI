@@ -120,6 +120,12 @@ export default function ConsensusPanel({ candidates, failures, routing }: Props)
                 · scores {formatScore(summary.scoreRange.min)}–{formatScore(summary.scoreRange.max)}
               </>
             )}
+            {summary.wordingOverlap != null && summary.answered > 1 && (
+              <>
+                {" "}
+                · wording overlap {formatScore(summary.wordingOverlap)}
+              </>
+            )}
           </span>
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-ink-500 transition-transform ${open ? "rotate-180" : ""}`} />

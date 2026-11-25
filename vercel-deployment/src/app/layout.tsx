@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ReactQueryProvider } from "@/components/providers/react-query-provider";
@@ -15,7 +16,7 @@ const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono"
 
 const DESCRIPTION = "One prompt. Multiple LLMs. The best answer, automatically selected.";
 
-export const metadata = {
+export const metadata: Metadata = {
   // Drives every canonical and OpenGraph URL on the site. See lib/siteUrl.ts
   // for why this must not be a hardcoded preview domain.
   metadataBase: new URL(SITE_URL),
@@ -55,7 +56,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      {/* Runs synchronously before first paint — no flash of wrong theme. */}
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var s=localStorage.getItem('theme');if(s==='dark'||(!s&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.classList.add('dark')}catch(e){}})()`,
+          }}
+        />
+      </head>
       <body className={`${geistSans.variable} ${geistMono.variable} font-sans`}>
         <AuthProvider>
           <AuthHashHandler />
@@ -68,7 +77,16 @@ export default function RootLayout({
             </main>
             <Footer />
           </ReactQueryProvider>
-          <Toaster position="top-right" />
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              style: {
+                background: "rgb(var(--surface))",
+                color: "rgb(var(--ink-700))",
+                border: "1px solid rgb(var(--ink-200))",
+              },
+            }}
+          />
         </AuthProvider>
       </body>
     </html>

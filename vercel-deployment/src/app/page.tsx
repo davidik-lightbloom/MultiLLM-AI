@@ -4,16 +4,20 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRight, Brain, CheckCircle2, Layers, Lock, Sparkles, Target } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, Sparkles } from "lucide-react";
 import { toast } from "react-hot-toast";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { SustainabilityMetrics } from "@/types/multi-llm";
+import AgreementPanel from "@/components/query/AgreementPanel";
 import ConsensusPanel from "@/components/query/ConsensusPanel";
 import CopyAsMenu from "@/components/query/CopyAsMenu";
+import EnsemblePipeline from "@/components/query/EnsemblePipeline";
+import StageProgress from "@/components/query/StageProgress";
 import type { Candidate, ProviderFailure } from "@/lib/consensus";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { consumeEnsembleStream } from "@/lib/consumeSseStream";
+import { parseEnsembleAnalysis, type EnsembleAnalysis } from "@/lib/ensembleAnalysis";
 import { estimateQueryCost, formatCostEstimate } from "@/lib/costEstimator";
 import { parseAvailableProviderFamilies } from "@/lib/promptRouting";
 import type { ProviderFamily } from "@/lib/providerPricing";
@@ -64,6 +68,8 @@ export default function HomePage() {
         candidates: Candidate[];
         provider_failures: ProviderFailure[];
         routing: { category?: string; mode?: string } | null;
+        // Where the models agreed and split, from the merge step; null when unavailable.
+        analysis: EnsembleAnalysis | null;
         // What produced this result, so "Copy as code" reproduces it exactly
         // even if the visitor has since changed the inputs above.
         request: { prompt: string; mode: "fast" | "deep"; localOnly: boolean };
@@ -231,6 +237,7 @@ export default function HomePage() {
         candidates: Array.isArray(finalPayload.candidates) ? finalPayload.candidates : [],
         provider_failures: Array.isArray(finalPayload.provider_failures) ? finalPayload.provider_failures : [],
         routing: finalPayload.routing ?? null,
+        analysis: parseEnsembleAnalysis(finalPayload.analysis),
         request: { prompt: text, mode, localOnly },
       });
 
@@ -257,6 +264,7 @@ export default function HomePage() {
     <div>
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-ink-200">
+        <div aria-hidden className="hero-wash pointer-events-none absolute inset-0" />
         <div aria-hidden className="bg-grid pointer-events-none absolute inset-0" />
         <div className="relative mx-auto max-w-3xl px-4 pb-16 pt-16 text-center sm:px-6 sm:pt-24">
           {/* initial={false}: render the final state on the server. An
@@ -272,7 +280,7 @@ export default function HomePage() {
               Streaming API and docs are live
               <ArrowRight className="h-3 w-3" />
             </Link>
-            <h1 className="mt-6 text-balance text-5xl font-semibold tracking-tighter text-ink-700 sm:text-6xl">
+            <h1 className="text-fade mt-6 text-balance text-5xl font-semibold tracking-tighter sm:text-6xl">
               One answer from several models.
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-balance text-lg text-ink-500">
@@ -297,7 +305,7 @@ export default function HomePage() {
             transition={{ duration: 0.4, delay: 0.1 }}
             className="mt-10 scroll-mt-24"
           >
-            <div className="surface text-left shadow-sm">
+            <div className="surface gradient-border text-left shadow-card" data-active={isLoading}>
               <form onSubmit={handleSubmit} className="flex items-center gap-2 p-2">
                 <input
                   type="text"
@@ -469,8 +477,9 @@ export default function HomePage() {
                   {streamStage ? STAGE_LABELS[streamStage] || "Running ensemble..." : "Running ensemble..."}
                 </h2>
               </div>
+              <StageProgress stage={streamStage} />
               {streamingAnswer && (
-                <div className="prose prose-neutral max-w-none">
+                <div className="mt-4 prose prose-neutral max-w-none">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingAnswer}</ReactMarkdown>
                 </div>
               )}
@@ -513,6 +522,8 @@ export default function HomePage() {
                   Your prompt was automatically optimized before sending it to the providers.
                 </p>
               )}
+
+              {result.analysis && <AgreementPanel analysis={result.analysis} />}
 
               <ConsensusPanel
                 candidates={result.candidates}
@@ -565,91 +576,11 @@ export default function HomePage() {
         )}
       </AnimatePresence>
 
-      {/* Features */}
-      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-12 max-w-2xl text-center">
-          <p className="eyebrow mb-3">Why MultiLLM</p>
-          <h2 className="text-3xl font-semibold tracking-tight text-ink-700">
-            A single model can be wrong and sound sure.
-          </h2>
-          <p className="mt-3 text-ink-500">
-            Running the same prompt through several models, and scoring each answer, makes disagreement visible instead
-            of hidden.
-          </p>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          {[
-            {
-              icon: Brain,
-              title: "Ensemble intelligence",
-              description: "Run one prompt across OpenAI, Gemini, Mistral, and local models simultaneously.",
-            },
-            {
-              icon: Target,
-              title: "Scored, then merged",
-              description:
-                "Each candidate is scored on source support, bias and clarity, then merged into one cited answer.",
-            },
-            {
-              icon: Layers,
-              title: "Survives provider failures",
-              description: "If one provider fails or times out, the ensemble continues with the rest.",
-            },
-          ].map((feature) => {
-            const Icon = feature.icon;
-            return (
-              // A plain div, not a scroll-triggered fade-in: that rendered the
-              // cards at opacity 0 on the server, so they stayed invisible
-              // without JavaScript and to any crawler that doesn't scroll.
-              <div key={feature.title} className="surface p-6">
-                <span className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 bg-ink-50">
-                  <Icon className="h-4 w-4 text-ink-700" />
-                </span>
-                <h3 className="font-semibold tracking-tight text-ink-700">{feature.title}</h3>
-                <p className="mt-1.5 text-sm text-ink-500">{feature.description}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* How it works */}
+      {/* How it works: describes the real pipeline; its only invented content
+          (the sample merge output) is labelled as an example in the component. */}
       <section className="border-y border-ink-200 bg-ink-50">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
-          <div className="mx-auto mb-12 max-w-2xl text-center">
-            <p className="eyebrow mb-3">How it works</p>
-            <h2 className="text-3xl font-semibold tracking-tight text-ink-700">
-              Every candidate, every score.
-            </h2>
-            <p className="mt-3 text-ink-500">
-              Open &quot;See all model answers&quot; under any result to read what each model said and how it was scored.
-              The API returns the same data.
-            </p>
-          </div>
-
-          <ol className="grid gap-4 md:grid-cols-4">
-            {[
-              { step: "01", title: "Parallel query", desc: "Your prompt is sent to all configured providers at once." },
-              { step: "02", title: "Source retrieval", desc: "Relevant documents are retrieved for grounding." },
-              {
-                step: "03",
-                title: "Scoring",
-                desc: "Source support, bias and clarity are scored for each candidate.",
-              },
-              {
-                step: "04",
-                title: "One answer",
-                desc: "A merged, cited answer is returned, with every candidate and score available.",
-              },
-            ].map((item) => (
-              <li key={item.step} className="surface p-5">
-                <span className="font-mono text-xs text-ink-400">{item.step}</span>
-                <h3 className="mt-2 font-semibold tracking-tight text-ink-700">{item.title}</h3>
-                <p className="mt-1 text-sm text-ink-500">{item.desc}</p>
-              </li>
-            ))}
-          </ol>
+        <div className="mx-auto max-w-4xl px-4 py-20 sm:px-6 lg:px-8">
+          <EnsemblePipeline />
         </div>
       </section>
 
@@ -675,26 +606,30 @@ export default function HomePage() {
 
       {/* CTA */}
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:px-8">
-        <div className="rounded-2xl bg-ink-700 px-6 py-16 text-center">
-          <h2 className="text-3xl font-semibold tracking-tight text-white">Stop guessing which model to trust.</h2>
-          <p className="mx-auto mt-3 max-w-xl text-ink-300">
+        <div className="panel-dark rounded-2xl px-6 py-16 text-center">
+          <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-[rgb(255_255_255/0.14)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#a1a1a1]">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent-500" />
+            Open platform
+          </div>
+          <h2 className="text-3xl font-semibold tracking-tight text-[#ededed]">Stop guessing which model to trust.</h2>
+          <p className="mx-auto mt-3 max-w-xl text-[#a1a1a1]">
             Run every prompt across multiple LLMs and get one scored, cited answer.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
               href="#try-it"
-              className="btn bg-white text-ink-700 hover:bg-ink-100"
+              className="btn bg-[#ededed] text-[#0a0a0a] hover:bg-[#d4d4d4]"
             >
               Try it free
               <ArrowRight className="h-4 w-4" />
             </a>
-            <Link href="/docs" className="btn border border-white/20 text-white hover:bg-white/10">
+            <Link href="/docs" className="btn border border-[rgb(255_255_255/0.2)] text-[#ededed] hover:bg-[rgb(255_255_255/0.08)]">
               Read the docs
             </Link>
           </div>
-          <p className="mt-5 text-sm text-ink-400">
+          <p className="mt-5 text-sm text-[#a1a1a1]">
             Free to try, no account needed. Looking at Pro or Enterprise?{" "}
-            <Link href="/pricing" className="text-white underline underline-offset-2">
+            <Link href="/pricing" className="text-[#ededed] underline underline-offset-2">
               See pricing
             </Link>
             .

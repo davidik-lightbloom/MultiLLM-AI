@@ -75,3 +75,26 @@ describe("describeFailure", () => {
     expect(describeFailure({})).toBe("A provider failed");
   });
 });
+
+describe("wordingOverlap", () => {
+  const answer = (text: string) => ({ provider_name: "P", text });
+
+  it("is null with fewer than two answers", () => {
+    expect(summarizeConsensus([answer("one")], []).wordingOverlap).toBeNull();
+    expect(summarizeConsensus([], []).wordingOverlap).toBeNull();
+  });
+
+  it("is 1 for identical wording and 0 for disjoint wording", () => {
+    expect(summarizeConsensus([answer("a b c"), answer("a b c")], []).wordingOverlap).toBe(1);
+    expect(summarizeConsensus([answer("a b"), answer("c d")], []).wordingOverlap).toBe(0);
+  });
+
+  it("measures words, not meaning: opposite claims in the same words score high", () => {
+    const summary = summarizeConsensus([answer("it is safe to take"), answer("it is not safe to take")], []);
+    expect(summary.wordingOverlap).toBeGreaterThan(0.8);
+  });
+
+  it("ignores empty answers", () => {
+    expect(summarizeConsensus([answer("a b"), { provider_name: "Q", text: "" }], []).wordingOverlap).toBeNull();
+  });
+});

@@ -1,12 +1,13 @@
 // Pure helpers behind the "see all model answers" panel. Kept free of React so
 // the numbers it shows are unit-tested.
 //
-// Deliberately NOT here: any "agreement" or "consensus %" figure. The ensemble
-// scores each candidate on source support, bias and clarity -- it does not
-// measure whether the models agreed with each other, so presenting a number
-// like that would be inventing a metric. What the data does support, and what
-// this module summarises, is: how many models answered, who failed, and how
-// widely the candidates' scores spread.
+// Deliberately NOT here: any "agreement" or "consensus %" derived from the raw
+// answers. The ensemble scores candidates on source support, bias and clarity;
+// it does not measure whether they agreed. What the merge step reports about
+// agreement arrives separately (see ensembleAnalysis.ts). `wordingOverlap`
+// below is a lexical figure and is named for what it is, so it can't be read as
+// agreement: two answers can say the same thing in different words, or share
+// most words and disagree on the one that matters.
 
 export interface Candidate {
   bot_name?: string;
@@ -17,6 +18,20 @@ export interface Candidate {
   clarity_score?: number;
   total_score?: number;
   text?: string;
+}
+
+/**
+ * Token-overlap similarity of two answer texts, computed without any extra
+ * API call -- cheap enough to run in the browser for `wordingOverlap`.
+ */
+export function candidateTextSimilarity(a: string | undefined, b: string | undefined): number {
+  const tok = (s: string | undefined) => new Set((s ?? "").toLowerCase().split(/\s+/).filter(Boolean));
+  const ta = tok(a);
+  const tb = tok(b);
+  if (ta.size === 0 || tb.size === 0) return ta.size === 0 && tb.size === 0 ? 1 : 0;
+  let intersection = 0;
+  for (const t of ta) if (tb.has(t)) intersection++;
+  return intersection / (ta.size + tb.size - intersection);
 }
 
 export interface ProviderFailure {
@@ -31,6 +46,11 @@ export interface ConsensusSummary {
   providers: string[];
   /** Lowest and highest candidate total_score, 0..1, or null with no scored candidates. */
   scoreRange: { min: number; max: number } | null;
+  /**
+   * Average pairwise word overlap between candidates (0..1), or null with
+   * fewer than two. Wording only: it says nothing about whether they agreed.
+   */
+  wordingOverlap: number | null;
   /** One plain sentence, e.g. "4 answers from 2 providers · 1 failed". */
   headline: string;
 }
@@ -51,11 +71,25 @@ export function summarizeConsensus(
   const scores = list.map((c) => c.total_score).filter(isScore);
   const scoreRange = scores.length ? { min: Math.min(...scores), max: Math.max(...scores) } : null;
 
+  const texts = list.map((c) => c.text ?? "").filter((t) => t.length > 0);
+  let wordingOverlap: number | null = null;
+  if (texts.length >= 2) {
+    let sum = 0;
+    let pairs = 0;
+    for (let i = 0; i < texts.length; i++) {
+      for (let j = i + 1; j < texts.length; j++) {
+        sum += candidateTextSimilarity(texts[i], texts[j]);
+        pairs++;
+      }
+    }
+    wordingOverlap = sum / pairs;
+  }
+
   const noun = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   let headline = `${noun(list.length, "answer")} from ${noun(providers.length, "provider")}`;
   if (failed > 0) headline += ` · ${failed} failed`;
 
-  return { answered: list.length, failed, providers, scoreRange, headline };
+  return { answered: list.length, failed, providers, scoreRange, wordingOverlap, headline };
 }
 
 /** "62%" for 0.62; clamps to 0..100 so a stray value can't render "130%". */
