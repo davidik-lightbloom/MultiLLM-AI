@@ -1,0 +1,23 @@
+{
+  "name": "multillm-marketing-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion project for MultiLLM marketing videos",
+  "scripts": {
+    "studio": "remotion studio",
+    "render:all": "node scripts/render-all.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/google-fonts": "4.0.547",
+    "@remotion/transitions": "4.0.547",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.0",
+    "typescript": "5.9.3"
+  }
+}

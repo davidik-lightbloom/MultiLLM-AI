@@ -59,3 +59,6 @@ models/
 
 .vercel
 .env*
+
+# Outreach target lists: named people and contact details, never commit
+marketing/*-targets.csv
