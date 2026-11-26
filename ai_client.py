@@ -206,12 +206,63 @@ Goals:
 5) Never output secrets or private identifiers.
 """
 
+# Phone numbers are matched only in shapes people actually write them: an
+# explicit international "+" prefix, a national "0x" prefix (Hungary and much of
+# Europe), or US-style grouping with separators. A bare run of digits is NOT a
+# phone number: treating it as one erased ordinary numbers ("987654321 / 9",
+# order ids, big arithmetic results). The cost is that an unformatted local
+# number with no prefix is not caught; this is best-effort masking, not a
+# guarantee, and the privacy page says so.
+_PHONE_PATTERNS = [
+    r"\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,5}",  # +36 30 123 4567, +1 415 555 0132, +36301234567
+    r"\b0\d{1,2}[ .-]\d{2,4}[ .-]\d{3,4}\b",  # 06 30 123 4567 (national, grouped)
+    r"\(\d{3}\)[ .-]?\d{3}[ .-]\d{4}\b",  # (415) 555-0132
+    r"\b\d{3}[ .-]\d{3}[ .-]\d{4}\b",  # 415-555-0132
+]
+_PHONE_RE = re.compile("|".join(f"(?:{p})" for p in _PHONE_PATTERNS))
+
+# 13-19 digits with optional space/dash separators, then validated with the Luhn
+# check (below) so a long reference number is not mistaken for a card.
+_CARD_RE = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
+
+
+def _luhn_ok(digits: str) -> bool:
+    total, alt = 0, False
+    for ch in reversed(digits):
+        d = ord(ch) - 48
+        if alt:
+            d *= 2
+            if d > 9:
+                d -= 9
+        total += d
+        alt = not alt
+    return total % 10 == 0
+
+
+class _CardPattern:
+    """Duck-types a compiled regex (search/sub) but only counts Luhn-valid runs."""
+
+    @staticmethod
+    def _is_card(match: "re.Match[str]") -> bool:
+        digits = re.sub(r"\D", "", match.group(0))
+        return 13 <= len(digits) <= 19 and _luhn_ok(digits)
+
+    def search(self, text: str):
+        for m in _CARD_RE.finditer(text):
+            if self._is_card(m):
+                return m
+        return None
+
+    def sub(self, repl: str, text: str) -> str:
+        return _CARD_RE.sub(lambda m: repl if self._is_card(m) else m.group(0), text)
+
+
 SENSITIVE_PATTERNS = [
     ("OpenAI key", re.compile(r"sk-[A-Za-z0-9_-]{20,}")),
     ("Email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
     ("US SSN", re.compile(r"\b\d{3}-\d{2}-\d{4}\b")),
-    ("Credit card", re.compile(r"\b(?:\d[ -]*?){13,16}\b")),
-    ("Phone", re.compile(r"\b(?:\+?\d{1,3}[ -]?)?(?:\(?\d{2,4}\)?[ -]?)?\d{3,4}[ -]?\d{4}\b")),
+    ("Credit card", _CardPattern()),
+    ("Phone", _PHONE_RE),
 ]
 
 ABSOLUTE_WORDS = {
