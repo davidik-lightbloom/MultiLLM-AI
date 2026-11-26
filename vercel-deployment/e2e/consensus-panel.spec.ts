@@ -193,10 +193,10 @@ test.describe("home page load", () => {
       expect(effectiveOpacity).toBe(1);
     });
 
-    test("the feature cards below the fold are also in the HTML at full opacity", async ({ page }) => {
+    test("the sections below the fold are also in the HTML at full opacity", async ({ page }) => {
       await page.goto("/");
       // Scroll-triggered fade-ins render at opacity 0 until JavaScript runs.
-      const card = page.getByRole("heading", { name: "Survives provider failures" });
+      const card = page.getByRole("heading", { name: "Disagreement is the product." });
       await expect(card).toHaveCount(1);
       const effectiveOpacity = await card.evaluate((el) => {
         let o = 1;
