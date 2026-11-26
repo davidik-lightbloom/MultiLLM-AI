@@ -1405,6 +1405,19 @@ class MistralProvider:
                         yield delta
 
 
+def _pool_allows(family: str) -> bool:
+    """Whether the platform's own (pool) keys may be used for this provider
+    family. POOL_PROVIDERS (comma-separated: openai, openrouter, gemini,
+    mistral, groq) narrows which platform providers trial/pilot traffic can
+    reach; unset or empty means every configured platform provider, i.e. the
+    behavior before this setting existed. It never restricts a caller's own
+    keys."""
+    raw = os.environ.get("POOL_PROVIDERS", "").strip()
+    if not raw:
+        return True
+    return family in {part.strip().lower() for part in raw.split(",") if part.strip()}
+
+
 def _tiered_keys(
     user_keys: "List[str] | None", platform_keys: "List[str] | None"
 ) -> "List[Tuple[str, int]] | List[str]":
@@ -1424,6 +1437,7 @@ def _tiered_keys(
 def build_provider_stack(
     user_keys: "Dict[str, List[str]] | None" = None,
     local_only: bool = False,
+    key_policy: str = "pool_fallback",
 ) -> List[ChatProvider]:
     """Build the provider stack, preferring a caller's own keys per-provider.
 
@@ -1441,6 +1455,13 @@ def build_provider_stack(
     mid-request, the platform's key picks up the rest of that request and
     every subsequent one, rather than failing that provider for the user
     until they notice and fix their key.
+
+    `key_policy` says which key sources a request may use. "pool_fallback"
+    (the default, and the behavior before this parameter existed) is the
+    caller's own keys first and the platform's pool keys behind them, the pool
+    narrowed by POOL_PROVIDERS. "byok_only" is for paid accounts: the platform's
+    keys are never loaded, so a paid customer's traffic can only ever be served
+    by, and billed to, their own provider accounts.
 
     `local_only=True` (Feature 4) skips every remote provider entirely and
     returns only the local TinyGPT provider -- the single place this
@@ -1478,12 +1499,20 @@ def build_provider_stack(
     # explicitly asking for local-only mode. It stays reserved for
     # local_only=True, its original documented purpose above.
 
+    byok_only = key_policy == "byok_only"
+
     user_openai_keys = user_keys.get("openai") or user_keys.get("openrouter")
-    platform_openai_keys = load_keys_from_env(
+    platform_openai_keys = [] if byok_only else load_keys_from_env(
         multi_env="OPENAI_API_KEYS",
         single_env="OPENAI_API_KEY",
         file_env="OPENAI_API_KEYS_FILE",
     )
+    # The "openai" slot holds either real OpenAI or OpenRouter keys; the pool
+    # allowlist names whichever one the platform key actually is.
+    if platform_openai_keys:
+        pool_family = "openrouter" if "openrouter.ai" in infer_openai_base_url(platform_openai_keys) else "openai"
+        if not _pool_allows(pool_family):
+            platform_openai_keys = []
     # The "openai" slot is also where OpenRouter keys live (same OpenAI-
     # compatible client, different base_url inferred from the key's own
     # prefix -- see infer_openai_base_url). A user's OpenRouter key and the
@@ -1507,7 +1536,7 @@ def build_provider_stack(
             openai_model = DEFAULT_OPENROUTER_MODEL if "openrouter.ai" in base_url else DEFAULT_OPENAI_MODEL
         providers.append(OpenAIProvider(api_keys=openai_keys, model=openai_model, base_url=base_url))
 
-    platform_gemini_keys = load_keys_from_env(
+    platform_gemini_keys = [] if byok_only or not _pool_allows("gemini") else load_keys_from_env(
         multi_env="GEMINI_API_KEYS",
         single_env="GEMINI_API_KEY",
         file_env="GEMINI_API_KEYS_FILE",
@@ -1517,7 +1546,7 @@ def build_provider_stack(
         gemini_model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
         providers.append(GeminiProvider(api_keys=gemini_keys, model=gemini_model))
 
-    platform_mistral_keys = load_keys_from_env(
+    platform_mistral_keys = [] if byok_only or not _pool_allows("mistral") else load_keys_from_env(
         multi_env="MISTRAL_API_KEYS",
         single_env="MISTRAL_API_KEY",
         file_env="MISTRAL_API_KEYS_FILE",
@@ -1529,7 +1558,7 @@ def build_provider_stack(
 
     # Groq has one fixed base_url regardless of key source, so unlike the
     # "openai" slot above there's no base_url ambiguity -- always safe to tier.
-    platform_groq_keys = load_keys_from_env(
+    platform_groq_keys = [] if byok_only or not _pool_allows("groq") else load_keys_from_env(
         multi_env="GROQ_API_KEYS",
         single_env="GROQ_API_KEY",
         file_env="GROQ_API_KEYS_FILE",

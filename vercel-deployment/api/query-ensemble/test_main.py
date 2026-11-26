@@ -48,6 +48,7 @@ finally:
         sys.modules.pop(_name, None)
     sys.modules.update(_saved_modules)
 
+import pytest
 from fastapi.testclient import TestClient
 
 AUTH_HEADERS = {"x-internal-secret": os.environ["INTERNAL_API_SECRET"]}
@@ -70,6 +71,75 @@ def test_build_provider_stack_excludes_local_model_by_default():
     return it (see the next test)."""
     default_stack = main.build_provider_stack()
     assert "Local TinyGPT (from scratch)" not in {p.name for p in default_stack}
+
+
+_ALL_PLATFORM_KEYS = {
+    "OPENAI_API_KEY": "sk-or-v1-platform-openrouter",
+    "GEMINI_API_KEY": "platform-gemini",
+    "MISTRAL_API_KEY": "platform-mistral",
+    "GROQ_API_KEY": "platform-groq",
+}
+
+
+def _platform_env(monkeypatch, **extra):
+    """Only the platform keys named in _ALL_PLATFORM_KEYS (plus extras) exist."""
+    for name in (
+        "OPENAI_API_KEYS", "GEMINI_API_KEYS", "MISTRAL_API_KEYS", "GROQ_API_KEYS",
+        "OPENAI_API_KEYS_FILE", "GEMINI_API_KEYS_FILE", "MISTRAL_API_KEYS_FILE", "GROQ_API_KEYS_FILE",
+        "POOL_PROVIDERS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in {**_ALL_PLATFORM_KEYS, **extra}.items():
+        monkeypatch.setenv(name, value)
+
+
+def _family(provider):
+    name = provider.name.lower()
+    for fam in ("openrouter", "gemini", "mistral", "groq"):
+        if fam in name:
+            return fam
+    return name
+
+
+def test_pool_fallback_is_the_unchanged_default(monkeypatch):
+    _platform_env(monkeypatch)
+    stack = main.build_provider_stack()
+    assert {_family(p) for p in stack} == {"openrouter", "gemini", "mistral", "groq"}
+
+
+def test_pool_providers_narrows_only_the_platform_keys(monkeypatch):
+    _platform_env(monkeypatch, POOL_PROVIDERS="openrouter, groq")
+    assert {_family(p) for p in main.build_provider_stack()} == {"openrouter", "groq"}
+
+
+def test_pool_providers_never_restricts_a_callers_own_keys(monkeypatch):
+    _platform_env(monkeypatch, POOL_PROVIDERS="groq")
+    stack = main.build_provider_stack(user_keys={"gemini": ["customer-gemini"]})
+    assert {_family(p) for p in stack} == {"groq", "gemini"}
+
+
+def test_byok_only_never_loads_platform_keys(monkeypatch):
+    _platform_env(monkeypatch)
+    assert main.build_provider_stack(key_policy="byok_only") == []
+    stack = main.build_provider_stack(user_keys={"mistral": ["customer-mistral"]}, key_policy="byok_only")
+    assert [_family(p) for p in stack] == ["mistral"]
+
+
+def test_byok_only_request_without_keys_is_a_400_not_a_platform_answer(monkeypatch):
+    _platform_env(monkeypatch)
+    request = main.QueryRequest(prompt="hello", key_policy="byok_only")
+    with pytest.raises(main.HTTPException) as exc:
+        main._resolve_request_providers(request)
+    assert exc.value.status_code == 400
+    assert "PROVIDER_KEY_REQUIRED" in exc.value.detail
+
+
+def test_byok_only_request_uses_just_the_callers_keys(monkeypatch):
+    _platform_env(monkeypatch)
+    request = main.QueryRequest(
+        prompt="hello", key_policy="byok_only", provider_keys={"groq": ["customer-groq"]}
+    )
+    assert [_family(p) for p in main._resolve_request_providers(request)] == ["groq"]
 
 
 def test_resolve_request_providers_uses_local_model_when_available():

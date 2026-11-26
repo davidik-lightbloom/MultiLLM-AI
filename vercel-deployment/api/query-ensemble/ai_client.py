@@ -909,6 +909,26 @@ class NoRemoteProviderAnsweredError(RuntimeError):
     in for the real ensemble."""
 
 
+class AllProvidersTimedOutError(RuntimeError):
+    """Every model call failed, and every one of them by timing out. Distinct
+    from the generic "all provider calls failed" so main.py can tell a caller
+    who set their own max_latency_ms that THEIR limit was too tight, instead of
+    reporting an outage (and paging Sentry) for what is a request-level choice."""
+
+    def __init__(self, timeout_seconds: float):
+        self.timeout_seconds = timeout_seconds
+        super().__init__(f"Every model call timed out after {timeout_seconds:g}s.")
+
+
+def _raise_no_candidates(provider_failures: "Sequence[Dict[str, str]]", timeout_seconds: float) -> None:
+    """Raises the right error when no candidate succeeded: the specific timeout
+    error if every failure was a timeout, otherwise the generic one (unchanged
+    message, so existing callers and tests see no difference)."""
+    if provider_failures and all(f.get("reason") == "timeout" for f in provider_failures):
+        raise AllProvidersTimedOutError(timeout_seconds)
+    raise RuntimeError("All provider calls failed. Check API keys, models, and network access.")
+
+
 def _call_with_timeout(fn: Any, timeout_seconds: float, *args: Any, **kwargs: Any) -> Any:
     """Runs fn(*args, **kwargs) with a hard wall-clock budget. Python can't
     forcibly kill a running thread, so a call that exceeds the timeout keeps
@@ -1439,6 +1459,19 @@ class MistralProvider:
                         yield delta
 
 
+def _pool_allows(family: str) -> bool:
+    """Whether the platform's own (pool) keys may be used for this provider
+    family. POOL_PROVIDERS (comma-separated: openai, openrouter, gemini,
+    mistral, groq) narrows which platform providers trial/pilot traffic can
+    reach; unset or empty means every configured platform provider, i.e. the
+    behavior before this setting existed. It never restricts a caller's own
+    keys."""
+    raw = os.environ.get("POOL_PROVIDERS", "").strip()
+    if not raw:
+        return True
+    return family in {part.strip().lower() for part in raw.split(",") if part.strip()}
+
+
 def _tiered_keys(
     user_keys: "List[str] | None", platform_keys: "List[str] | None"
 ) -> "List[Tuple[str, int]] | List[str]":
@@ -1458,6 +1491,7 @@ def _tiered_keys(
 def build_provider_stack(
     user_keys: "Dict[str, List[str]] | None" = None,
     local_only: bool = False,
+    key_policy: str = "pool_fallback",
 ) -> List[ChatProvider]:
     """Build the provider stack, preferring a caller's own keys per-provider.
 
@@ -1475,6 +1509,13 @@ def build_provider_stack(
     mid-request, the platform's key picks up the rest of that request and
     every subsequent one, rather than failing that provider for the user
     until they notice and fix their key.
+
+    `key_policy` says which key sources a request may use. "pool_fallback"
+    (the default, and the behavior before this parameter existed) is the
+    caller's own keys first and the platform's pool keys behind them, the pool
+    narrowed by POOL_PROVIDERS. "byok_only" is for paid accounts: the platform's
+    keys are never loaded, so a paid customer's traffic can only ever be served
+    by, and billed to, their own provider accounts.
 
     `local_only=True` (Feature 4) skips every remote provider entirely and
     returns only the local TinyGPT provider -- the single place this
@@ -1512,12 +1553,20 @@ def build_provider_stack(
     # explicitly asking for local-only mode. It stays reserved for
     # local_only=True, its original documented purpose above.
 
+    byok_only = key_policy == "byok_only"
+
     user_openai_keys = user_keys.get("openai") or user_keys.get("openrouter")
-    platform_openai_keys = load_keys_from_env(
+    platform_openai_keys = [] if byok_only else load_keys_from_env(
         multi_env="OPENAI_API_KEYS",
         single_env="OPENAI_API_KEY",
         file_env="OPENAI_API_KEYS_FILE",
     )
+    # The "openai" slot holds either real OpenAI or OpenRouter keys; the pool
+    # allowlist names whichever one the platform key actually is.
+    if platform_openai_keys:
+        pool_family = "openrouter" if "openrouter.ai" in infer_openai_base_url(platform_openai_keys) else "openai"
+        if not _pool_allows(pool_family):
+            platform_openai_keys = []
     # The "openai" slot is also where OpenRouter keys live (same OpenAI-
     # compatible client, different base_url inferred from the key's own
     # prefix -- see infer_openai_base_url). A user's OpenRouter key and the
@@ -1541,7 +1590,7 @@ def build_provider_stack(
             openai_model = DEFAULT_OPENROUTER_MODEL if "openrouter.ai" in base_url else DEFAULT_OPENAI_MODEL
         providers.append(OpenAIProvider(api_keys=openai_keys, model=openai_model, base_url=base_url))
 
-    platform_gemini_keys = load_keys_from_env(
+    platform_gemini_keys = [] if byok_only or not _pool_allows("gemini") else load_keys_from_env(
         multi_env="GEMINI_API_KEYS",
         single_env="GEMINI_API_KEY",
         file_env="GEMINI_API_KEYS_FILE",
@@ -1551,7 +1600,7 @@ def build_provider_stack(
         gemini_model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
         providers.append(GeminiProvider(api_keys=gemini_keys, model=gemini_model))
 
-    platform_mistral_keys = load_keys_from_env(
+    platform_mistral_keys = [] if byok_only or not _pool_allows("mistral") else load_keys_from_env(
         multi_env="MISTRAL_API_KEYS",
         single_env="MISTRAL_API_KEY",
         file_env="MISTRAL_API_KEYS_FILE",
@@ -1563,7 +1612,7 @@ def build_provider_stack(
 
     # Groq has one fixed base_url regardless of key source, so unlike the
     # "openai" slot above there's no base_url ambiguity -- always safe to tier.
-    platform_groq_keys = load_keys_from_env(
+    platform_groq_keys = [] if byok_only or not _pool_allows("groq") else load_keys_from_env(
         multi_env="GROQ_API_KEYS",
         single_env="GROQ_API_KEY",
         file_env="GROQ_API_KEYS_FILE",
@@ -2441,7 +2490,7 @@ def build_ensemble_answer(
     successful = [item for item in candidates if not item.text.startswith("(bot failed:")]
     successful.sort(key=lambda item: item.total_score, reverse=True)
     if not successful:
-        raise RuntimeError("All provider calls failed. Check API keys, models, and network access.")
+        _raise_no_candidates(provider_failures, timeout_seconds)
 
     # A query answered using only the free local fallback model, when a real
     # remote provider was in play for this query but every one of them
@@ -2548,7 +2597,7 @@ def build_ensemble_answer_stream(
     successful = [item for item in candidates if not item.text.startswith("(bot failed:")]
     successful.sort(key=lambda item: item.total_score, reverse=True)
     if not successful:
-        raise RuntimeError("All provider calls failed. Check API keys, models, and network access.")
+        _raise_no_candidates(provider_failures, timeout_seconds)
 
     remote_available = any(p.name != LOCAL_PROVIDER_NAME for p in routed_providers)
     remote_successes = [c for c in successful if c.provider_name != LOCAL_PROVIDER_NAME]

@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 
 from ai_client import (
+    redact_sensitive,
     build_provider_stack,
     SourceIndex,
     build_ensemble_answer,
@@ -39,8 +40,13 @@ from ai_client import (
     parse_int_env,
     parse_bool_env,
     NoRemoteProviderAnsweredError,
+    AllProvidersTimedOutError,
+    PROVIDER_TIMEOUT_SECONDS,
 )
 from token_optimizer import estimate_tokens
+from check_engine import CheckInputError, CheckUnavailableError, run_check
+from starlette.concurrency import run_in_threadpool
+from sentry_scrub import sentry_options
 
 # Rough, published-order-of-magnitude estimate (not a measured value) used to
 # turn real token counts into an illustrative gCO2 figure. There is no actual
@@ -58,8 +64,12 @@ if not logger.handlers:
 # the one actually calling flaky third-party LLM providers. No-ops locally
 # when the var isn't set. tracesSampleRate 0 for the same reason as the
 # Next.js side: errors only, not full APM, on a free-tier project.
+#
+# The options come from sentry_scrub.py, NOT Sentry's defaults: by default an
+# error here would send each stack frame's local variables, which hold the
+# user's prompt and any decrypted bring-your-own provider keys, to Sentry.
 if os.environ.get("NEXT_PUBLIC_SENTRY_DSN"):
-    sentry_sdk.init(dsn=os.environ["NEXT_PUBLIC_SENTRY_DSN"], traces_sample_rate=0)
+    sentry_sdk.init(**sentry_options(os.environ["NEXT_PUBLIC_SENTRY_DSN"]))
 
 app = FastAPI(title="MultiLLM Ensemble API")
 
@@ -218,6 +228,12 @@ class QueryRequest(BaseModel):
     providers_only: Optional[List[str]] = None
     max_cost_usd: Optional[float] = None
     max_latency_ms: Optional[float] = None
+    # Which key sources this request may use. Decided on the Next.js side from
+    # the account (never from the caller's body): "byok_only" for paid
+    # accounts (their own keys only, the platform's are never loaded) or
+    # "pool_fallback" (own keys first, then the platform pool). Plain str with a
+    # normalization at the call site, like `mode`.
+    key_policy: Optional[str] = "pool_fallback"
 
 
 class CandidateResponse(BaseModel):
@@ -252,6 +268,33 @@ class QueryResponse(BaseModel):
     provider_failures: List[Dict[str, str]] = []
 
 
+def _latency_limit_seconds(request: "QueryRequest") -> "float | None":
+    """How long each model call may take for THIS request, in seconds, or None
+    to use the server's default.
+
+    Built from the caller's max_latency_ms. It can only shorten the default
+    (PROVIDER_TIMEOUT_SECONDS): a caller cannot lengthen a server limit that
+    exists to keep the function inside its own maximum duration. Anything below
+    one second is treated as one second, since no model call finishes faster.
+
+    This bounds the model calls, which run in parallel; the synthesis step runs
+    after them with its own limit, so total request time can still exceed it.
+    """
+    ms = request.max_latency_ms
+    if ms is None or ms != ms or ms <= 0:  # missing, NaN or non-positive
+        return None
+    seconds = max(1.0, ms / 1000.0)
+    return seconds if seconds < PROVIDER_TIMEOUT_SECONDS else None
+
+
+def _latency_limit_message(request: "QueryRequest", limit_seconds: float) -> str:
+    return (
+        f"None of the models answered within max_latency_ms={request.max_latency_ms:g} "
+        f"(each model call was limited to {limit_seconds:g}s). "
+        "Raise max_latency_ms or leave it out."
+    )
+
+
 def _resolve_request_providers(request: "QueryRequest"):
     """Shared by both /api/query and /api/query/stream: resolve the actual
     provider stack for this one request, honoring BYO keys and local-only
@@ -270,9 +313,20 @@ def _resolve_request_providers(request: "QueryRequest"):
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    request_providers = providers
-    if request.provider_keys:
-        request_providers = build_provider_stack(user_keys=request.provider_keys) or providers
+    if request.key_policy == "byok_only":
+        # Never falls back to the shared platform stack below: a paid caller
+        # without a usable key of their own gets a clear 400, not a quiet
+        # answer from (and billed to) the platform.
+        request_providers = build_provider_stack(user_keys=request.provider_keys, key_policy="byok_only")
+        if not request_providers:
+            raise HTTPException(
+                status_code=400,
+                detail="PROVIDER_KEY_REQUIRED: this account uses its own provider keys; add at least one.",
+            )
+    else:
+        request_providers = providers
+        if request.provider_keys:
+            request_providers = build_provider_stack(user_keys=request.provider_keys) or providers
 
     if not request_providers:
         raise HTTPException(status_code=503, detail="No providers configured. Set API keys.")
@@ -333,6 +387,7 @@ async def query_ensemble(request: QueryRequest, http_request: Request, response:
     # alone (already gated server-side by route.ts's DEEP_REVIEW_PLANS check
     # before it's ever set to true) is the only legitimate source of truth.
     deep_review_effective = bool(request.deep_review)
+    latency_limit = _latency_limit_seconds(request)
 
     try:
         start = time.perf_counter()
@@ -350,6 +405,7 @@ async def query_ensemble(request: QueryRequest, http_request: Request, response:
             deep_review=deep_review_effective,
             failures_out=provider_failures,
             analysis_out=analysis,
+            provider_timeout_seconds=latency_limit,
             # Drives token_optimizer's context budgets: Fast trims harder than
             # Deep. Passed separately from bot_count even though both derive
             # from mode, because they tune opposite ends of the same cost --
@@ -427,6 +483,12 @@ async def query_ensemble(request: QueryRequest, http_request: Request, response:
         logger.warning("request %s: %s", request_id, e)
         raise HTTPException(status_code=503, detail=f"{e} (request_id={request_id})")
     except Exception as e:
+        # The caller's own max_latency_ms was too tight for every model: that
+        # is their request, not a fault, so report it as one and keep it out of
+        # Sentry. (400 reaches the Next layer as INVALID_REQUEST with this text.)
+        if latency_limit is not None and isinstance(e, AllProvidersTimedOutError):
+            logger.info("request %s: %s", request_id, e)
+            raise HTTPException(status_code=400, detail=_latency_limit_message(request, latency_limit))
         logger.error("request %s failed: %s", request_id, e)
         sentry_sdk.capture_exception(e)
         raise HTTPException(status_code=500, detail=f"{e} (request_id={request_id})")
@@ -486,6 +548,59 @@ def _candidate_to_dict(c: Any) -> Dict[str, Any]:
     }
 
 
+class CheckRequest(BaseModel):
+    """Check mode (see check_engine.py): verify a pasted draft claim by claim."""
+
+    draft: str
+    # [{"label": "...", "text": "..."}]; validated and bounded in check_engine.
+    sources: Optional[List[Dict[str, str]]] = None
+    verifiers: Optional[int] = None
+    privacy_redaction: Optional[bool] = None
+    # Same meaning as on QueryRequest: decided on the Next.js side, never by the caller.
+    provider_keys: Optional[Dict[str, List[str]]] = None
+    key_policy: Optional[str] = "pool_fallback"
+    providers_only: Optional[List[str]] = None
+
+
+@app.post("/api/check")
+async def check_draft(request: CheckRequest, http_request: Request):
+    request_id = getattr(http_request.state, "request_id", None) or str(uuid.uuid4())
+    # Reuse the query route's provider resolution (BYO keys, key policy,
+    # providers_only) so the two can never disagree about whose keys are used.
+    check_providers = _resolve_request_providers(
+        QueryRequest(
+            prompt="check",
+            provider_keys=request.provider_keys,
+            key_policy=request.key_policy,
+            providers_only=request.providers_only,
+        )
+    )
+    redaction = PRIVACY_REDACTION if request.privacy_redaction is None else request.privacy_redaction
+    started = time.time()
+    try:
+        result = await run_in_threadpool(
+            run_check,
+            request.draft,
+            request.sources,
+            check_providers,
+            request.verifiers,
+            redaction,
+            redact_sensitive,
+        )
+    except CheckInputError as e:
+        # The caller's input, not a fault: no Sentry.
+        raise HTTPException(status_code=400, detail=str(e))
+    except CheckUnavailableError as e:
+        logger.warning("check %s: %s", request_id, e)
+        raise HTTPException(status_code=503, detail=f"{e} (request_id={request_id})")
+    except Exception as e:
+        logger.error("check %s failed: %s", request_id, e)
+        sentry_sdk.capture_exception(e)
+        raise HTTPException(status_code=500, detail=f"{e} (request_id={request_id})")
+
+    return {**result, "request_id": request_id, "latency_ms": round((time.time() - started) * 1000, 1)}
+
+
 @app.post("/api/query/stream")
 async def query_ensemble_stream(request: QueryRequest, http_request: Request):
     """SSE variant of /api/query (Feature 2): streams the synthesis step's
@@ -507,6 +622,7 @@ async def query_ensemble_stream(request: QueryRequest, http_request: Request):
         bot_count = min(bot_count, 2)
     privacy_redaction = request.privacy_redaction if request.privacy_redaction is not None else PRIVACY_REDACTION
     deep_review_effective = bool(request.deep_review)
+    latency_limit = _latency_limit_seconds(request)
 
     async def event_source():
         start = time.perf_counter()
@@ -523,6 +639,7 @@ async def query_ensemble_stream(request: QueryRequest, http_request: Request):
                 privacy_redaction=privacy_redaction,
                 deep_review=deep_review_effective,
                 mode=mode,
+                provider_timeout_seconds=latency_limit,
             ):
                 if event["event"] != "done":
                     yield f"data: {json.dumps(event)}\n\n"
@@ -579,6 +696,14 @@ async def query_ensemble_stream(request: QueryRequest, http_request: Request):
             logger.warning("stream request %s: %s", request_id, e)
             yield f"data: {json.dumps({'event': 'error', 'code': 'no_remote_provider_answered', 'detail': str(e), 'request_id': request_id})}\n\n"
         except Exception as e:
+            if latency_limit is not None and isinstance(e, AllProvidersTimedOutError):
+                # The stream has already started, so this is an event rather than
+                # an HTTP 400. Same reasoning as the non-streaming path: the
+                # caller's own limit, not a fault, so nothing goes to Sentry.
+                logger.info("stream request %s: %s", request_id, e)
+                payload = {"event": "error", "code": "latency_limit", "detail": _latency_limit_message(request, latency_limit), "request_id": request_id}
+                yield "data: " + json.dumps(payload) + "\n\n"
+                return
             logger.error("stream request %s failed: %s", request_id, e)
             # This generator never re-raises (it yields an SSE error event and
             # ends normally instead), so Sentry's FastAPI auto-instrumentation
