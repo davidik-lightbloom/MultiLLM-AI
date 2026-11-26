@@ -1,0 +1,1275 @@
+{
+  "generated": "2026-11-26T10:50:15+00:00",
+  "smoke": false,
+  "prereg_commit": "0bd3425",
+  "code_commit": "0bd3425",
+  "providers": [
+    {
+      "name": "OpenRouter (OpenAI API)",
+      "model": "nvidia/nemotron-3.5-super-vl:free"
+    },
+    {
+      "name": "Google Gemini",
+      "model": "gemini-2.5-flash"
+    },
+    {
+      "name": "Mistral",
+      "model": "mistral-small-latest"
+    },
+    {
+      "name": "Groq (OpenAI API)",
+      "model": "openai/gpt-oss-120b"
+    }
+  ],
+  "key_variables_found": [
+    "GEMINI_API_KEY",
+    "GROQ_API_KEY",
+    "MISTRAL_API_KEY",
+    "OPENAI_API_KEY"
+  ],
+  "model_calls": 480,
+  "runs_per_condition": 1,
+  "factual": {
+    "summary": {
+      "single:OpenRouter (OpenAI API)|strict": {
+        "correct": 17,
+        "n": 18,
+        "ci": [
+          0.7424220019799247,
+          0.9901250641690756
+        ]
+      },
+      "single:Google Gemini|strict": {
+        "correct": 0,
+        "n": 0,
+        "ci": [
+          0.0,
+          1.0
+        ]
+      },
+      "single:Mistral|strict": {
+        "correct": 0,
+        "n": 0,
+        "ci": [
+          0.0,
+          1.0
+        ]
+      },
+      "single:Groq (OpenAI API)|strict": {
+        "correct": 48,
+        "n": 50,
+        "ci": [
+          0.8653966212204534,
+          0.9889613473391734
+        ]
+      },
+      "ensemble|strict": {
+        "correct": 48,
+        "n": 50,
+        "ci": [
+          0.8653966212204534,
+          0.9889613473391734
+        ]
+      },
+      "candidate_top|strict": {
+        "correct": 49,
+        "n": 50,
+        "ci": [
+          0.8950431352816304,
+          0.9964608319110235
+        ]
+      },
+      "candidate_any|strict": {
+        "correct": 49,
+        "n": 50,
+        "ci": [
+          0.8950431352816304,
+          0.9964608319110235
+        ]
+      },
+      "single:OpenRouter (OpenAI API)|lenient": {
+        "correct": 17,
+        "n": 18,
+        "ci": [
+          0.7424220019799247,
+          0.9901250641690756
+        ]
+      },
+      "single:Google Gemini|lenient": {
+        "correct": 0,
+        "n": 0,
+        "ci": [
+          0.0,
+          1.0
+        ]
+      },
+      "single:Mistral|lenient": {
+        "correct": 0,
+        "n": 0,
+        "ci": [
+          0.0,
+          1.0
+        ]
+      },
+      "single:Groq (OpenAI API)|lenient": {
+        "correct": 48,
+        "n": 50,
+        "ci": [
+          0.8653966212204534,
+          0.9889613473391734
+        ]
+      },
+      "ensemble|lenient": {
+        "correct": 48,
+        "n": 50,
+        "ci": [
+          0.8653966212204534,
+          0.9889613473391734
+        ]
+      },
+      "candidate_top|lenient": {
+        "correct": 49,
+        "n": 50,
+        "ci": [
+          0.8950431352816304,
+          0.9964608319110235
+        ]
+      },
+      "candidate_any|lenient": {
+        "correct": 49,
+        "n": 50,
+        "ci": [
+          0.8950431352816304,
+          0.9964608319110235
+        ]
+      }
+    },
+    "comparisons": {
+      "ensemble_vs_single:OpenRouter (OpenAI API)|strict": {
+        "n": 18,
+        "both_right": 16,
+        "neither_right": 0,
+        "only_a": 1,
+        "only_b": 1,
+        "p_value": 1.0
+      },
+      "ensemble_vs_single:Google Gemini|strict": {
+        "n": 0,
+        "both_right": 0,
+        "neither_right": 0,
+        "only_a": 0,
+        "only_b": 0,
+        "p_value": 1.0
+      },
+      "ensemble_vs_single:Mistral|strict": {
+        "n": 0,
+        "both_right": 0,
+        "neither_right": 0,
+        "only_a": 0,
+        "only_b": 0,
+        "p_value": 1.0
+      },
+      "ensemble_vs_single:Groq (OpenAI API)|strict": {
+        "n": 50,
+        "both_right": 47,
+        "neither_right": 1,
+        "only_a": 1,
+        "only_b": 1,
+        "p_value": 1.0
+      },
+      "ensemble_vs_best_single|strict": {
+        "best_single": "single:Groq (OpenAI API)",
+        "n": 50,
+        "both_right": 47,
+        "neither_right": 1,
+        "only_a": 1,
+        "only_b": 1,
+        "p_value": 1.0
+      },
+      "ensemble_vs_single:OpenRouter (OpenAI API)|lenient": {
+        "n": 18,
+        "both_right": 16,
+        "neither_right": 0,
+        "only_a": 1,
+        "only_b": 1,
+        "p_value": 1.0
+      },
+      "ensemble_vs_single:Google Gemini|lenient": {
+        "n": 0,
+        "both_right": 0,
+        "neither_right": 0,
+        "only_a": 0,
+        "only_b": 0,
+        "p_value": 1.0
+      },
+      "ensemble_vs_single:Mistral|lenient": {
+        "n": 0,
+        "both_right": 0,
+        "neither_right": 0,
+        "only_a": 0,
+        "only_b": 0,
+        "p_value": 1.0
+      },
+      "ensemble_vs_single:Groq (OpenAI API)|lenient": {
+        "n": 50,
+        "both_right": 47,
+        "neither_right": 1,
+        "only_a": 1,
+        "only_b": 1,
+        "p_value": 1.0
+      },
+      "ensemble_vs_best_single|lenient": {
+        "best_single": "single:Groq (OpenAI API)",
+        "n": 50,
+        "both_right": 47,
+        "neither_right": 1,
+        "only_a": 1,
+        "only_b": 1,
+        "p_value": 1.0
+      }
+    },
+    "by_category": {
+      "arithmetic": {
+        "single:OpenRouter (OpenAI API)|strict": {
+          "correct": 13,
+          "n": 14
+        },
+        "single:Google Gemini|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Mistral|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Groq (OpenAI API)|strict": {
+          "correct": 14,
+          "n": 14
+        },
+        "ensemble|strict": {
+          "correct": 13,
+          "n": 14
+        },
+        "candidate_any|strict": {
+          "correct": 14,
+          "n": 14
+        }
+      },
+      "geography-history": {
+        "single:OpenRouter (OpenAI API)|strict": {
+          "correct": 4,
+          "n": 4
+        },
+        "single:Google Gemini|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Mistral|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Groq (OpenAI API)|strict": {
+          "correct": 13,
+          "n": 14
+        },
+        "ensemble|strict": {
+          "correct": 13,
+          "n": 14
+        },
+        "candidate_any|strict": {
+          "correct": 13,
+          "n": 14
+        }
+      },
+      "science": {
+        "single:OpenRouter (OpenAI API)|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Google Gemini|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Mistral|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Groq (OpenAI API)|strict": {
+          "correct": 10,
+          "n": 11
+        },
+        "ensemble|strict": {
+          "correct": 11,
+          "n": 11
+        },
+        "candidate_any|strict": {
+          "correct": 11,
+          "n": 11
+        }
+      },
+      "tech": {
+        "single:OpenRouter (OpenAI API)|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Google Gemini|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Mistral|strict": {
+          "correct": 0,
+          "n": 0
+        },
+        "single:Groq (OpenAI API)|strict": {
+          "correct": 11,
+          "n": 11
+        },
+        "ensemble|strict": {
+          "correct": 11,
+          "n": 11
+        },
+        "candidate_any|strict": {
+          "correct": 11,
+          "n": 11
+        }
+      }
+    },
+    "failures": {
+      "single:OpenRouter (OpenAI API)": 32,
+      "single:Google Gemini": 50,
+      "single:Mistral": 50,
+      "single:Groq (OpenAI API)": 0,
+      "ensemble": 0
+    },
+    "mean_seconds": {
+      "single:OpenRouter (OpenAI API)": 1.78,
+      "single:Google Gemini": 0.0,
+      "single:Mistral": 0.0,
+      "single:Groq (OpenAI API)": 0.52,
+      "ensemble": 9.82
+    },
+    "detail": [
+      {
+        "id": "a01",
+        "cat": "arithmetic",
+        "question": "What is 17 multiplied by 23?",
+        "accepted": [
+          "391"
+        ],
+        "ensemble": "391",
+        "singles": {
+          "OpenRouter (OpenAI API)": "391",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "391"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a02",
+        "cat": "arithmetic",
+        "question": "What is 15% of 240?",
+        "accepted": [
+          "36"
+        ],
+        "ensemble": "36",
+        "singles": {
+          "OpenRouter (OpenAI API)": "36",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "36"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a03",
+        "cat": "arithmetic",
+        "question": "How many times does the letter r appear in the word strawberry?",
+        "accepted": [
+          "3",
+          "three"
+        ],
+        "ensemble": "3",
+        "singles": {
+          "OpenRouter (OpenAI API)": "3",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "3"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a04",
+        "cat": "arithmetic",
+        "question": "What is the sum of the interior angles of a hexagon, in degrees?",
+        "accepted": [
+          "720"
+        ],
+        "ensemble": "720°",
+        "singles": {
+          "OpenRouter (OpenAI API)": "720",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "720"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a05",
+        "cat": "arithmetic",
+        "question": "What is 2 to the power of 10?",
+        "accepted": [
+          "1024"
+        ],
+        "ensemble": "1024",
+        "singles": {
+          "OpenRouter (OpenAI API)": "1024",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "1024"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a06",
+        "cat": "arithmetic",
+        "question": "How many minutes are there in one week?",
+        "accepted": [
+          "10080"
+        ],
+        "ensemble": "10,080 minutes",
+        "singles": {
+          "OpenRouter (OpenAI API)": "10080",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "10080 minutes."
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a07",
+        "cat": "arithmetic",
+        "question": "What is 987654321 divided by 9?",
+        "accepted": [
+          "109739369"
+        ],
+        "ensemble": "[REDACTED:PHONE]",
+        "singles": {
+          "OpenRouter (OpenAI API)": "109739369",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "109739369"
+        },
+        "ensemble_right_strict": false,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a08",
+        "cat": "arithmetic",
+        "question": "What is 123456789 multiplied by 9?",
+        "accepted": [
+          "1111111101"
+        ],
+        "ensemble": "1,111,111,101",
+        "singles": {
+          "OpenRouter (OpenAI API)": "1111111101",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "1111111101"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a09",
+        "cat": "arithmetic",
+        "question": "What is 48 multiplied by 52?",
+        "accepted": [
+          "2496"
+        ],
+        "ensemble": "2496",
+        "singles": {
+          "OpenRouter (OpenAI API)": "2496",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "2496"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a10",
+        "cat": "arithmetic",
+        "question": "What is 7 factorial?",
+        "accepted": [
+          "5040"
+        ],
+        "ensemble": "5040",
+        "singles": {
+          "OpenRouter (OpenAI API)": "5040",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "5040"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a11",
+        "cat": "arithmetic",
+        "question": "What is the 10th Fibonacci number if the first and second are both 1?",
+        "accepted": [
+          "55"
+        ],
+        "ensemble": "55",
+        "singles": {
+          "OpenRouter (OpenAI API)": "55",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "55"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a12",
+        "cat": "arithmetic",
+        "question": "How many days are there from 1 March to 1 April in a non-leap year?",
+        "accepted": [
+          "31"
+        ],
+        "ensemble": "31 days",
+        "singles": {
+          "OpenRouter (OpenAI API)": "None",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "31"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a13",
+        "cat": "arithmetic",
+        "question": "How many times does the letter e appear in the word nevertheless?",
+        "accepted": [
+          "4",
+          "four"
+        ],
+        "ensemble": "4",
+        "singles": {
+          "OpenRouter (OpenAI API)": "4",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "4"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "a14",
+        "cat": "arithmetic",
+        "question": "What is the decimal number 37 written in binary?",
+        "accepted": [
+          "100101"
+        ],
+        "ensemble": "100101",
+        "singles": {
+          "OpenRouter (OpenAI API)": "100101",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "100101"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g01",
+        "cat": "geography-history",
+        "question": "What is the capital of Australia?",
+        "accepted": [
+          "canberra"
+        ],
+        "ensemble": "Canberra",
+        "singles": {
+          "OpenRouter (OpenAI API)": "Canberra",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Canberra"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g02",
+        "cat": "geography-history",
+        "question": "What is the capital of Myanmar?",
+        "accepted": [
+          "naypyidaw",
+          "nay pyi taw",
+          "naypyitaw"
+        ],
+        "ensemble": "Naypyidaw",
+        "singles": {
+          "OpenRouter (OpenAI API)": "Naypyidaw",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Naypyidaw"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g03",
+        "cat": "geography-history",
+        "question": "What is the capital of Kazakhstan?",
+        "accepted": [
+          "astana"
+        ],
+        "ensemble": "Astana",
+        "singles": {
+          "OpenRouter (OpenAI API)": "Astana",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Astana"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g04",
+        "cat": "geography-history",
+        "question": "What is the capital of Brazil?",
+        "accepted": [
+          "brasilia"
+        ],
+        "ensemble": "Brasília",
+        "singles": {
+          "OpenRouter (OpenAI API)": "Brasília",
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Brasília"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g05",
+        "cat": "geography-history",
+        "question": "Which river flows through Budapest?",
+        "accepted": [
+          "danube",
+          "duna"
+        ],
+        "ensemble": "Danube River",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Danube"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g06",
+        "cat": "geography-history",
+        "question": "In which year did the Berlin Wall fall?",
+        "accepted": [
+          "1989"
+        ],
+        "ensemble": "1989",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "1989"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g07",
+        "cat": "geography-history",
+        "question": "In which year was the Treaty of Trianon signed?",
+        "accepted": [
+          "1920"
+        ],
+        "ensemble": "1920",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "1920"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g08",
+        "cat": "geography-history",
+        "question": "In which year did Hungary join the European Union?",
+        "accepted": [
+          "2004"
+        ],
+        "ensemble": "2004",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "2004"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g09",
+        "cat": "geography-history",
+        "question": "In which year was the Hungarian uprising against Soviet rule?",
+        "accepted": [
+          "1956"
+        ],
+        "ensemble": "1956.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "1956"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g10",
+        "cat": "geography-history",
+        "question": "In which year did the Chernobyl nuclear disaster happen?",
+        "accepted": [
+          "1986"
+        ],
+        "ensemble": "1986",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "1986"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g11",
+        "cat": "geography-history",
+        "question": "Who was the first woman to win a Nobel Prize?",
+        "accepted": [
+          "marie curie",
+          "curie"
+        ],
+        "ensemble": "Marie Curie.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Marie Curie."
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g12",
+        "cat": "geography-history",
+        "question": "Which Hungarian scientist won the 1937 Nobel Prize in Physiology or Medicine for work on vitamin C?",
+        "accepted": [
+          "szent gyorgyi"
+        ],
+        "ensemble": "Albert Szent‑Györgyi.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Albert Szent‑Györgyi"
+        },
+        "ensemble_right_strict": false,
+        "any_single_right_strict": false,
+        "any_candidate_right_strict": false
+      },
+      {
+        "id": "g13",
+        "cat": "geography-history",
+        "question": "Which Hungarian physician discovered that handwashing reduced deaths from childbed fever?",
+        "accepted": [
+          "semmelweis"
+        ],
+        "ensemble": "Ignaz Semmelweis",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Ignaz Semmelweis"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "g14",
+        "cat": "geography-history",
+        "question": "In which country is the city of Timbuktu?",
+        "accepted": [
+          "mali"
+        ],
+        "ensemble": "Mali",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Mali"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s01",
+        "cat": "science",
+        "question": "What is the chemical symbol for tungsten?",
+        "accepted": [
+          "w"
+        ],
+        "ensemble": "W",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "W"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s02",
+        "cat": "science",
+        "question": "Which element has the atomic number 79?",
+        "accepted": [
+          "gold",
+          "au"
+        ],
+        "ensemble": "Gold (Au)",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Gold"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s03",
+        "cat": "science",
+        "question": "Which element has the chemical symbol Sb?",
+        "accepted": [
+          "antimony"
+        ],
+        "ensemble": "Antimony.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Antimony"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s04",
+        "cat": "science",
+        "question": "How many bones are in the adult human body?",
+        "accepted": [
+          "206"
+        ],
+        "ensemble": "206 bones.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "206"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s05",
+        "cat": "science",
+        "question": "At what temperature in degrees Fahrenheit does water boil at sea level?",
+        "accepted": [
+          "212"
+        ],
+        "ensemble": "212 °F",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "212 °F"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s06",
+        "cat": "science",
+        "question": "What is the longest bone in the human body?",
+        "accepted": [
+          "femur"
+        ],
+        "ensemble": "Femur.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Femur"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s07",
+        "cat": "science",
+        "question": "Which gas makes up most of Earth's atmosphere?",
+        "accepted": [
+          "nitrogen"
+        ],
+        "ensemble": "Nitrogen (about 78% of the atmosphere).",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Nitrogen"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s08",
+        "cat": "science",
+        "question": "What is the SI unit of electrical resistance?",
+        "accepted": [
+          "ohm"
+        ],
+        "ensemble": "Ohm (Ω)",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "ohm (Ω)"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s09",
+        "cat": "science",
+        "question": "Which planet in our solar system has the shortest year?",
+        "accepted": [
+          "mercury"
+        ],
+        "ensemble": "Mercury, with an orbital period of about 88 days, has the shortest year in the solar system.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Mercury"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s10",
+        "cat": "science",
+        "question": "Which cell organelle is known as the powerhouse of the cell?",
+        "accepted": [
+          "mitochondria",
+          "mitochondrion"
+        ],
+        "ensemble": "Mitochondrion.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Mitochondria"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "s11",
+        "cat": "science",
+        "question": "What is the exact speed of light in a vacuum, in metres per second?",
+        "accepted": [
+          "299792458"
+        ],
+        "ensemble": "299,792,458 m/s",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "299 792 458 m/s"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": false,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t01",
+        "cat": "tech",
+        "question": "What does the HTTP status code 404 mean? Answer with the status name.",
+        "accepted": [
+          "not found"
+        ],
+        "ensemble": "Not Found",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "Not Found"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t02",
+        "cat": "tech",
+        "question": "What is the default port for HTTPS?",
+        "accepted": [
+          "443"
+        ],
+        "ensemble": "443",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "443"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t03",
+        "cat": "tech",
+        "question": "What is the default port for SSH?",
+        "accepted": [
+          "22"
+        ],
+        "ensemble": "22",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "22"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t04",
+        "cat": "tech",
+        "question": "What does the HTTP status code 418 mean? Answer with its standard phrase.",
+        "accepted": [
+          "teapot"
+        ],
+        "ensemble": "I'm a teapot",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "I'm a teapot"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t05",
+        "cat": "tech",
+        "question": "Which SQL keyword removes duplicate rows from a SELECT result?",
+        "accepted": [
+          "distinct"
+        ],
+        "ensemble": "DISTINCT",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "DISTINCT"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t06",
+        "cat": "tech",
+        "question": "What is the time complexity of binary search on a sorted array?",
+        "accepted": [
+          "o log n",
+          "log n",
+          "logarithmic"
+        ],
+        "ensemble": "O(log n) time in the worst and average cases; O(1) time in the best case when the target happens to be the middle element.",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "O(log n)"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t07",
+        "cat": "tech",
+        "question": "In Python, using integer floor division, what does 7 // 2 evaluate to?",
+        "accepted": [
+          "3"
+        ],
+        "ensemble": "3",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "3"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t08",
+        "cat": "tech",
+        "question": "In Python, using integer floor division, what does -7 // 2 evaluate to?",
+        "accepted": [
+          "-4"
+        ],
+        "ensemble": "-4",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "-4"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t09",
+        "cat": "tech",
+        "question": "In JavaScript, what does typeof null return?",
+        "accepted": [
+          "object"
+        ],
+        "ensemble": "object",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "object"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t10",
+        "cat": "tech",
+        "question": "In JavaScript, what does 0.1 + 0.2 === 0.3 evaluate to?",
+        "accepted": [
+          "false"
+        ],
+        "ensemble": "false",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "false"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      },
+      {
+        "id": "t11",
+        "cat": "tech",
+        "question": "How many characters are in the string hello world, counting the space?",
+        "accepted": [
+          "11",
+          "eleven"
+        ],
+        "ensemble": "11",
+        "singles": {
+          "OpenRouter (OpenAI API)": null,
+          "Google Gemini": null,
+          "Mistral": null,
+          "Groq (OpenAI API)": "11"
+        },
+        "ensemble_right_strict": true,
+        "any_single_right_strict": true,
+        "any_candidate_right_strict": true
+      }
+    ]
+  },
+  "check": {
+    "verifiers": [],
+    "failures": {
+      "OpenRouter (OpenAI API)": 10,
+      "Google Gemini": 10,
+      "Mistral": 10
+    },
+    "conditions": {},
+    "wrong_calls": []
+  }
+}

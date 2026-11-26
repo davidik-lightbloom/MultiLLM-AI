@@ -62,3 +62,4 @@ models/
 
 # Outreach target lists: named people and contact details, never commit
 marketing/*-targets.csv
+eval/results/smoke.json
