@@ -2,16 +2,11 @@ import { NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/supabase/serverAuth";
 import { getProfile } from "@/lib/supabase/services";
 import { getTeamContext, getTeamRoster, getPendingInvites, TEAM_SEAT_LIMITS } from "@/lib/supabase/team";
-import { isDemoMode } from "@/lib/demoMode";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  if (isDemoMode()) {
-    return NextResponse.json({ role: "owner", tenantId: "demo-user", roster: [], pendingInvites: [], plan: "pro", seatLimit: TEAM_SEAT_LIMITS.pro });
-  }
-
   const userId = await getAuthenticatedUserId();
   if (!userId) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

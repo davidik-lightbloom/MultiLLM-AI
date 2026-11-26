@@ -1,33 +1,19 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-// Check if we're in build time (no env vars)
-const isBuildTime = !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-// The server (service-role) client additionally needs its own secret key --
-// missing it is just as fatal as missing the public vars (constructing a
-// Supabase client with an undefined key throws immediately), so build/boot
-// with it unset must fall back to the same mock rather than crash.
-const isServerBuildTime = isBuildTime || !process.env.SUPABASE_SERVICE_ROLE_KEY;
+import { BackendNotConfiguredError, missingServerBackendEnv } from "@/lib/backendConfig";
 
 let _supabaseServer: SupabaseClient<any, "public", any> | null = null;
-
-const mockClient = {
-  from: () => ({
-    select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
-    insert: () => ({ select: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
-    update: () => ({ eq: () => ({ select: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }) }),
-    delete: () => ({ eq: () => Promise.resolve({ data: null, error: null }) }),
-  }),
-  storage: { from: () => ({ upload: () => Promise.resolve({ data: null, error: null }), download: () => Promise.resolve({ data: null, error: null }), list: () => Promise.resolve({ data: [], error: null }) }) },
-  auth: { getSession: () => Promise.resolve({ data: { session: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) },
-} as any;
 
 // Service-role server client only -- the browser-side client lives in
 // lib/supabase/browserClient.ts (a single shared instance; see its comment
 // for why there must only be one).
+//
+// Throws BackendNotConfiguredError when a required variable is missing, on
+// first use rather than at import, so `next build` and the anonymous
+// /api/query path (which needs no database) still load without a backend.
 export const getSupabaseServer = () => {
-  if (isServerBuildTime) {
-    return mockClient;
-  }
+  const missing = missingServerBackendEnv();
+  if (missing.length) throw new BackendNotConfiguredError(missing);
 
   if (!_supabaseServer) {
     _supabaseServer = createClient(

@@ -2,17 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/supabase/serverAuth";
 import { createServerSupabaseClient } from "@/lib/supabase/client";
 import { acceptInvite } from "@/lib/supabase/team";
-import { isDemoMode } from "@/lib/demoMode";
-import { demoModeUnavailable } from "@/lib/demoModeApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  if (isDemoMode()) {
-    return demoModeUnavailable("Joining a team");
-  }
-
   const userId = await getAuthenticatedUserId();
   if (!userId) {
     return NextResponse.json({ error: "Please sign in (or create a free account) with the email this invite was sent to, then try the link again." }, { status: 401 });

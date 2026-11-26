@@ -11,9 +11,9 @@ fully offline inference and answer-quality scoring.
 ## Live
 
 - SaaS app: https://multillm-three.vercel.app
-- Works in **demo mode** (any email + 6-char password) when Supabase env vars
-  aren't configured; wired to a real Supabase backend (auth, DB, storage)
-  otherwise.
+- Needs a real Supabase project (auth, DB, storage). There is no demo mode: a
+  production build refuses to start without the Supabase variables, and the
+  only no-account path is the rate-limited anonymous query.
 
 ## Repo layout
 
@@ -96,9 +96,10 @@ npm run dev
 
 Copy `vercel-deployment/.env.example` to `.env.local` and set
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and
-`SUPABASE_SERVICE_ROLE_KEY` to enable real authentication and persistence.
-Without them, the app runs in **demo mode** (localStorage-backed auth) so
-everything is still testable.
+`SUPABASE_SERVICE_ROLE_KEY`. Use your staging project (see `docs/STAGING.md`)
+or a local one (`supabase start`). Without them nobody can sign in and anything
+that needs the database throws "The backend is not configured"; the anonymous
+`/api/query` path still works because it needs no database.
 
 ## How the ensemble works
 
@@ -129,7 +130,7 @@ Both train with `python -m train.train` — no downloads, no API keys.
 - [x] Ensemble engine + heuristic scoring
 - [x] Tiny models trained from scratch (offline candidate + scorer)
 - [x] SaaS dashboard (login, API keys, analytics, billing, settings, training)
-- [x] Demo mode (usable before backend is wired)
+- [x] Demo mode removed: the app fails closed without a real backend
 - [x] Supabase auth/DB/storage, RLS-secured, live in production
 - [x] Training page wired to real job execution (code path complete; the
       `training-job` Python function itself is currently excluded from

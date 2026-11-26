@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getSharedQuery } from "@/lib/supabase/services";
-import { isDemoMode } from "@/lib/demoMode";
 import { isShareToken, shareLinksEnabled } from "@/lib/shareLinks";
 
 // A read-only copy of one answer, opened by whoever holds the link.
@@ -26,9 +25,8 @@ export default async function SharedAnswerPage({ params }: { params: Promise<{ t
   const { token } = await params;
 
   // Every refusal below is the same 404, so a visitor cannot tell "never
-  // existed" from "revoked" from "feature off". Demo mode has no database, so
-  // it is refused before one is touched.
-  if (!shareLinksEnabled() || isDemoMode() || !isShareToken(token)) notFound();
+  // existed" from "revoked" from "feature off".
+  if (!shareLinksEnabled() || !isShareToken(token)) notFound();
   const shared = await getSharedQuery(token);
   if (!shared) notFound();
 

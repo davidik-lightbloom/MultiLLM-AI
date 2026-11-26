@@ -1,16 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import { hasE2eAccount, SKIP_REASON, signIn } from "./helpers/auth";
 
-// Drives the History page against a mocked /api/queries. The app must be
-// running in demo mode (no Supabase env), where any email plus a 6+ character
-// password signs in locally -- so no real account or database is needed:
-//
-//   NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= npx next dev -p 3123
-//   E2E_DEMO_MODE=1 E2E_BASE_URL=http://localhost:3123 npx playwright test e2e/history.spec.ts
+// Drives the History page against a mocked /api/queries, signed in as a real
+// test account (see helpers/auth.ts).
 
-test.skip(
-  !process.env.E2E_DEMO_MODE,
-  "Set E2E_DEMO_MODE=1 with the app running without Supabase env (demo mode) to run the history spec"
-);
+test.skip(!hasE2eAccount, SKIP_REASON);
 
 const PAGE_SIZE = 20;
 
@@ -67,14 +61,6 @@ async function mockHistory(page: Page, opts: { listStatus?: number } = {}) {
     route.fulfill({ json: { id: ALL[0].id, ...DETAIL } })
   );
   return requests;
-}
-
-async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.locator("#email").fill("history-tester@example.com");
-  await page.locator("#password").fill("password123");
-  await page.getByRole("button", { name: "Sign In" }).click();
-  await page.waitForURL(/\/dashboard/);
 }
 
 test.describe("history page", () => {

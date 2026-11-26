@@ -32,7 +32,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Visit `http://localhost:3000` - works in **demo mode** without Supabase.
+Visit `http://localhost:3000`. Set the three Supabase variables in `.env.local` first (staging or `supabase start`): there is no demo mode, so without them sign-in is unavailable and database-backed routes throw "The backend is not configured". Anonymous queries still work.
 
 ---
 

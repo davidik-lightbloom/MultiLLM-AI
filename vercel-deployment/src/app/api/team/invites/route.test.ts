@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   createInvite: vi.fn(),
   countTeamSeatsUsed: vi.fn(),
   getTeamContext: vi.fn(),
-  isDemoMode: vi.fn(),
   sendEmail: vi.fn(),
 }));
 
@@ -25,9 +24,6 @@ vi.mock("@/lib/supabase/team", () => ({
 }));
 vi.mock("@/lib/email", () => ({
   sendEmail: mocks.sendEmail,
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 
 import { POST } from "./route";
@@ -47,20 +43,12 @@ describe("POST /api/team/invites", () => {
     mocks.getTeamContext.mockResolvedValue({ tenantId: "owner-1", role: "owner" });
     mocks.getProfile.mockResolvedValue({ plan: "pro", name: "Owner" });
     mocks.countTeamSeatsUsed.mockResolvedValue(1);
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.sendEmail.mockResolvedValue(undefined);
     mocks.createInvite.mockResolvedValue({
       success: true,
       token: "rawtoken123",
       invite: { id: "inv-1", invited_email: "friend@example.com", role: "member", expires_at: "2026-01-08T00:00:00Z", created_at: "2026-01-01T00:00:00Z" },
     });
-  });
-
-  it("refuses in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-    const res = await POST(postRequest({ email: "friend@example.com" }));
-    expect(res.status).toBe(403);
-    expect(mocks.getAuthenticatedUserId).not.toHaveBeenCalled();
   });
 
   it("requires authentication", async () => {

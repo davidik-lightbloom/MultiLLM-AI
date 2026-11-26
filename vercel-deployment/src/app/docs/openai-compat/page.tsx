@@ -115,6 +115,36 @@ export default function OpenAiCompatDocs() {
         </table>
       </div>
 
+      <h2 id="errors">Errors</h2>
+      <p>
+        Failures use OpenAI&apos;s own error shape, so the official SDKs raise their normal typed exceptions with a
+        readable message (for example <code>BadRequestError</code> for a 400 and{" "}
+        <code>RateLimitError</code> for a 429):
+      </p>
+      <pre>
+        <code>{`{
+  "error": {
+    "message": "Your plan runs on your own provider keys. Add at least one in Dashboard, API keys, then try again.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "PROVIDER_KEY_REQUIRED",
+    "request_id": "…"
+  }
+}`}</code>
+      </pre>
+      <p>
+        The HTTP status is unchanged, and <code>Retry-After</code> is kept on a 429 or 503. Every error carries an{" "}
+        <code>x-request-id</code> (yours if you sent one); quote it when you write to support. The codes are listed on{" "}
+        <Link href="/docs/errors">Errors</Link>.
+      </p>
+
+      <h2 id="cors">Calling it from a browser</h2>
+      <p>
+        The <code>/v1</code> endpoints answer CORS preflight requests and allow any origin, so a browser sandbox can call
+        them. Authentication is a Bearer key in a header, never a cookie. That also means a key placed in
+        front-end code is public: call MultiLLM from your server and keep the key there.
+      </p>
+
       <h2 id="multillm-metadata">MultiLLM metadata</h2>
       <p>
         Responses carry MultiLLM-specific observability fields in two places:
@@ -127,7 +157,10 @@ export default function OpenAiCompatDocs() {
         <li>
           <strong><code>_multillm</code> response field:</strong> a namespaced object containing{" "}
           <code>routing</code>, <code>providers_used</code>, <code>provider_failures</code>,{" "}
-          <code>top_score</code> and <code>request_id</code>.
+          <code>top_score</code>, <code>request_id</code>, <code>provider_source</code> (<code>own_keys</code>,{" "}
+          <code>own_keys_then_pool</code> or <code>pool</code>) and <code>cache</code> (<code>status</code> is{" "}
+          <code>hit</code>, <code>miss</code> or <code>bypass</code>). The cache applies only to non-streaming pool
+          requests; a hit costs no credit. Send <code>cache: false</code> in the body to skip it.
         </li>
       </ul>
       <p>

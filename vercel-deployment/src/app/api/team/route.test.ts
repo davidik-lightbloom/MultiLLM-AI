@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   getTeamContext: vi.fn(),
   getTeamRoster: vi.fn(),
   getPendingInvites: vi.fn(),
-  isDemoMode: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/serverAuth", () => ({
@@ -21,16 +20,12 @@ vi.mock("@/lib/supabase/team", () => ({
   getPendingInvites: mocks.getPendingInvites,
   TEAM_SEAT_LIMITS: { free: 1, pro: 5, enterprise: Infinity },
 }));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
-}));
 
 import { GET } from "./route";
 
 describe("GET /api/team", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.getAuthenticatedUserId.mockResolvedValue("owner-1");
     mocks.getTeamContext.mockResolvedValue({ tenantId: "owner-1", role: "owner" });
     mocks.getProfile.mockResolvedValue({ plan: "pro" });

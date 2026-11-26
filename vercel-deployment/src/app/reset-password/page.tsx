@@ -14,7 +14,7 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
-  const { updatePassword, demoMode } = useAuth();
+  const { updatePassword, backendConfigured } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,10 +55,10 @@ export default function ResetPasswordPage() {
             <span className="text-3xl font-bold text-ink-600">MultiLLM</span>
           </Link>
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Choose a new password</h1>
-          {demoMode && (
-            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-full text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              Demo mode — password reset requires a real Supabase backend.
+          {!backendConfigured && (
+            <div role="alert" className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-red-50 border border-red-200 text-red-700 rounded-full text-xs font-medium">
+              <span className="w-2 h-2 rounded-full bg-red-500" />
+              Accounts are unavailable: this deployment has no backend configured.
             </div>
           )}
         </div>

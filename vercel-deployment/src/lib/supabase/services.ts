@@ -12,7 +12,14 @@ type Subscription = Database['public']['Tables']['subscriptions']['Row'];
 type PlatformApiKey = Database['public']['Tables']['platform_api_keys']['Row'];
 type ClientProject = Database['public']['Tables']['client_projects']['Row'];
 
-export const supabaseServer = createServerSupabaseClient();
+// Lazy: resolved on first property access, so importing this module (which the
+// anonymous /api/query path and `next build` both do) never needs a backend.
+export const supabaseServer: ReturnType<typeof createServerSupabaseClient> = new Proxy(
+  {} as ReturnType<typeof createServerSupabaseClient>,
+  {
+    get: (_target, prop) => (createServerSupabaseClient() as any)[prop],
+  },
+);
 
 // Profile operations
 export async function getProfile(userId: string): Promise<Profile | null> {
@@ -495,8 +502,8 @@ export async function getQueryStats(userId: string): Promise<{
   return {
     totalQueries: data.length,
     totalCreditsUsed: data.length,
-    avgLatency: data.reduce((a: number, b: Query) => a + b.latency_ms, 0) / data.length,
-    totalCarbonSaved: data.reduce((a: number, b: Query) => a + b.carbon_saved, 0),
+    avgLatency: data.reduce((a: number, b: { latency_ms: number }) => a + b.latency_ms, 0) / data.length,
+    totalCarbonSaved: data.reduce((a: number, b: { carbon_saved: number }) => a + b.carbon_saved, 0),
   };
 }
 

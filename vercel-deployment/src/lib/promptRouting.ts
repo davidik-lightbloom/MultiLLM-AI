@@ -112,8 +112,8 @@ export function classifyPromptClient(prompt: string): ClientRouting {
   };
 }
 
-/** Parses GET /api/query's `models` list (either the Python ensemble's real
- * provider_status lines or the demo-mode mock's plain model names) into
+/** Parses GET /api/query's `models` list (the Python ensemble's
+ * provider_status lines) into
  * which provider families are actually available to this caller. */
 export function parseAvailableProviderFamilies(models: string[]): ProviderFamily[] {
   const text = models.join(" ").toLowerCase();

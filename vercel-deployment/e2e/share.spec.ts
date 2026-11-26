@@ -1,14 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
+import { hasE2eAccount, SKIP_REASON, signIn } from "./helpers/auth";
 
-// Share links on the History page. Runs in demo mode (see history.spec.ts) with
-// the share API mocked. The database-backed behaviour (ownership filters, the
+// Share links on the History page. Signed in as a real test account (see
+// helpers/auth.ts) with the share API mocked. The database-backed behaviour (ownership filters, the
 // race guard, revocation, the public page's content) is checked separately
 // against a fake PostgREST; see the notes in the migration file.
 //
 // Sharing ships dark, so the controls only exist when the app was started with
 // NEXT_PUBLIC_SHARE_LINKS=1. Pass the same variable to this run to test either state.
 
-test.skip(!process.env.E2E_DEMO_MODE, "Set E2E_DEMO_MODE=1 with the app running in demo mode to run the share spec");
+test.skip(!hasE2eAccount, SKIP_REASON);
 
 const SHARING_ON = process.env.NEXT_PUBLIC_SHARE_LINKS === "1";
 const ID = "00000000-0000-4000-8000-000000000001";
@@ -40,11 +41,7 @@ async function setup(page: Page, opts: { shared?: boolean; postStatus?: number }
     shared = false;
     return r.fulfill({ json: { shared: false } });
   });
-  await page.goto("/login");
-  await page.locator("#email").fill("share-tester@example.com");
-  await page.locator("#password").fill("password123");
-  await page.getByRole("button", { name: "Sign In" }).click();
-  await page.waitForURL(/\/dashboard/);
+  await signIn(page);
   await page.goto("/dashboard/history");
   await page.getByRole("button", { name: /Compare REST and gRPC/ }).click();
   await expect(page.getByText("REST at the edge.")).toBeVisible();
@@ -113,7 +110,7 @@ test.describe("share is switched on", () => {
     await expect(page.getByRole("button", { name: "Copy share link" })).toHaveCount(0);
   });
 
-  test("an unknown token is a 404 (demo mode has no database)", async ({ page }) => {
+  test("an unknown token is a 404", async ({ page }) => {
     const res = await page.goto(`/share/${TOKEN}`);
     expect(res?.status()).toBe(404);
   });

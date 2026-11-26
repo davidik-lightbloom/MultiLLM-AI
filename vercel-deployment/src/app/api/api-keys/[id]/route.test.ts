@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   getPlatformApiKeyById: vi.fn(),
   deletePlatformApiKey: vi.fn(),
-  isDemoMode: vi.fn(),
   getTeamContext: vi.fn(),
 }));
 
@@ -15,9 +14,6 @@ vi.mock("@/lib/supabase/serverAuth", () => ({
 vi.mock("@/lib/supabase/services", () => ({
   getPlatformApiKeyById: mocks.getPlatformApiKeyById,
   deletePlatformApiKey: mocks.deletePlatformApiKey,
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 vi.mock("@/lib/supabase/team", () => ({
   getTeamContext: mocks.getTeamContext,
@@ -33,7 +29,6 @@ function params(id: string) {
 describe("DELETE /api/api-keys/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
   });
 
@@ -45,15 +40,6 @@ describe("DELETE /api/api-keys/[id]", () => {
 
     expect(res.status).toBe(403);
     expect(mocks.getPlatformApiKeyById).not.toHaveBeenCalled();
-  });
-
-  it("refuses to revoke a key in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-
-    const res = await DELETE(new NextRequest("http://localhost/api/api-keys/k1"), params("k1"));
-
-    expect(res.status).toBe(403);
-    expect(mocks.getAuthenticatedUserId).not.toHaveBeenCalled();
   });
 
   it("returns 404 rather than deleting a key owned by a different user", async () => {

@@ -62,12 +62,22 @@ export default function ErrorsDocs() {
           <tbody>
             <tr><td><code>400</code></td><td>Missing or blank <code>prompt</code>, or a request the ensemble rejects (<code>code: &quot;INVALID_REQUEST&quot;</code>), for example a <code>providers_only</code> list that matches no configured provider. The <code>error</code> field says which.</td><td>No. Fix the request.</td></tr>
             <tr><td><code>402</code></td><td>Out of credits (&quot;Out of credits. Upgrade your plan to continue.&quot;), or your plan has expired (&quot;Your plan has expired. Contact us to renew.&quot;).</td><td>No, until credits reset or the plan is renewed.</td></tr>
+            <tr>
+              <td><code>400</code></td>
+              <td>
+                <code>PROVIDER_KEY_REQUIRED</code>: a paid plan runs on your own provider keys, and none are
+                connected. Add one under Dashboard, API keys. Nothing is charged and no provider is called.
+              </td>
+              <td>No. Add a key, then retry.</td>
+            </tr>
             <tr><td><code>403</code></td><td>The account has been deactivated.</td><td>No. Contact support.</td></tr>
             <tr>
               <td><code>429</code></td>
               <td>
                 Too many requests in the current minute. When the shared anonymous daily cap is what stopped you, the
-                body also has <code>code: &quot;anon_daily_cap&quot;</code>.
+                body also has <code>code: &quot;anon_daily_cap&quot;</code>. Free, trial and anonymous traffic also
+                has a daily share of the free pool: <code>code: &quot;pool_account_daily_cap&quot;</code> when you have
+                used yours (an account with its own provider keys simply carries on from them instead).
               </td>
               <td>Yes, after <code>Retry-After</code> seconds. The anonymous daily cap lasts a 24-hour window; sign in or use a key instead.</td>
             </tr>
@@ -76,7 +86,9 @@ export default function ErrorsDocs() {
               <td>
                 <code>ENSEMBLE_UNAVAILABLE</code>: the backend did not answer in time or is down. Or{" "}
                 <code>SPEND_CAP_REACHED</code>: MultiLLM has reached its overall daily provider budget and pauses
-                paid-provider calls.
+                paid-provider calls. Or <code>pool_global_daily_cap</code>: the shared free pool is used up for
+                the day (add your own provider key to keep going). Or <code>BACKEND_NOT_CONFIGURED</code>: a
+                deployment problem on our side, never a problem with your request.
               </td>
               <td>Yes, after <code>Retry-After</code> (30 s and 300 s respectively).</td>
             </tr>

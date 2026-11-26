@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   updateProfile: vi.fn(),
   getTeamContext: vi.fn(),
-  isDemoMode: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/serverAuth", () => ({
@@ -16,9 +15,6 @@ vi.mock("@/lib/supabase/services", () => ({
 }));
 vi.mock("@/lib/supabase/team", () => ({
   getTeamContext: mocks.getTeamContext,
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 
 import { POST } from "./route";
@@ -37,7 +33,6 @@ describe("POST /api/account/preferences", () => {
     mocks.getAuthenticatedUserId.mockResolvedValue("member-1");
     mocks.getTeamContext.mockResolvedValue({ tenantId: "owner-1", role: "member" });
     mocks.updateProfile.mockResolvedValue({ id: "owner-1", default_mode: "deep" });
-    mocks.isDemoMode.mockReturnValue(false);
   });
 
   it("requires authentication", async () => {

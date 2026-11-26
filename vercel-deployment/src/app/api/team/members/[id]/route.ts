@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/supabase/serverAuth";
 import { removeMember, updateMemberRole, leaveTeam, getTeamContext } from "@/lib/supabase/team";
-import { isDemoMode } from "@/lib/demoMode";
-import { demoModeUnavailable } from "@/lib/demoModeApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Owner-only: change a team member's role between 'admin' and 'member'.
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
-  if (isDemoMode()) {
-    return demoModeUnavailable("Changing team member roles");
-  }
-
   const params = await props.params;
   const userId = await getAuthenticatedUserId();
   if (!userId) {
@@ -41,10 +35,6 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
 // Owner removes a member (any id but their own), or a member/admin leaves
 // the team themselves by targeting their own id.
 export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
-  if (isDemoMode()) {
-    return demoModeUnavailable("Leaving or removing a team member");
-  }
-
   const params = await props.params;
   const userId = await getAuthenticatedUserId();
   if (!userId) {

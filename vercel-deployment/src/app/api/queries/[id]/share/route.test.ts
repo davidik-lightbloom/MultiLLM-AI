@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   revokeQueryShare: vi.fn(),
   checkRateLimit: vi.fn(),
   getClientIp: vi.fn(),
-  isDemoMode: vi.fn(),
 }));
 
 vi.mock("@/lib/callerAuth", () => ({ resolveCallerTenant: mocks.resolveCallerTenant }));
@@ -16,7 +15,6 @@ vi.mock("@/lib/supabase/services", () => ({
   revokeQueryShare: mocks.revokeQueryShare,
 }));
 vi.mock("@/lib/rateLimiter", () => ({ checkRateLimit: mocks.checkRateLimit, getClientIp: mocks.getClientIp }));
-vi.mock("@/lib/demoMode", () => ({ isDemoMode: mocks.isDemoMode }));
 
 import { POST, DELETE } from "./route";
 
@@ -28,7 +26,6 @@ describe("share endpoints", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("NEXT_PUBLIC_SHARE_LINKS", "1");
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.resolveCallerTenant.mockResolvedValue({ tenantId: "tenant-1", apiKey: null });
     mocks.createQueryShare.mockResolvedValue({ ok: true, token: "abcDEF123-_abcDEF123-_" });
     mocks.revokeQueryShare.mockResolvedValue({ ok: true, token: null });
@@ -45,12 +42,6 @@ describe("share endpoints", () => {
       vi.stubEnv("NEXT_PUBLIC_SHARE_LINKS", "");
       expect((await call(handler)).status).toBe(404);
       expect(mocks.resolveCallerTenant).not.toHaveBeenCalled();
-      expect(service()).not.toHaveBeenCalled();
-    });
-
-    it("is a 404 in demo mode, before the (mock) database is reached", async () => {
-      mocks.isDemoMode.mockReturnValue(true);
-      expect((await call(handler)).status).toBe(404);
       expect(service()).not.toHaveBeenCalled();
     });
 

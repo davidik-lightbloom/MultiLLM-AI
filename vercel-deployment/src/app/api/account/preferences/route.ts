@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/supabase/serverAuth";
 import { updateProfile } from "@/lib/supabase/services";
 import { getTeamContext } from "@/lib/supabase/team";
-import { isDemoMode } from "@/lib/demoMode";
-import { demoModeUnavailable } from "@/lib/demoModeApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,10 +21,6 @@ function isDefaultMode(value: unknown): value is "fast" | "deep" {
 }
 
 export async function POST(req: NextRequest) {
-  if (isDemoMode()) {
-    return demoModeUnavailable("Saving preferences");
-  }
-
   const userId = await getAuthenticatedUserId();
   if (!userId) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

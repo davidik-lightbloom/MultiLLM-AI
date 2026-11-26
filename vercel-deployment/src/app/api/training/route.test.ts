@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   createTrainingJob: vi.fn(),
   getTrainingJobs: vi.fn(),
   updateTrainingJob: vi.fn(),
-  isDemoMode: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/serverAuth", () => ({
@@ -16,9 +15,6 @@ vi.mock("@/lib/supabase/services", () => ({
   createTrainingJob: mocks.createTrainingJob,
   getTrainingJobs: mocks.getTrainingJobs,
   updateTrainingJob: mocks.updateTrainingJob,
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 
 import { GET, POST } from "./route";
@@ -37,23 +33,9 @@ function postRequest(body: unknown) {
 describe("GET /api/training", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
   });
 
-  it("returns real model/corpus registry data with an empty jobs list in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-
-    const res = await GET();
-    const json = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(json.jobs).toEqual([]);
-    expect(Array.isArray(json.models)).toBe(true);
-    expect(json.models.length).toBeGreaterThan(0);
-    expect(mocks.getAuthenticatedUserId).not.toHaveBeenCalled();
-  });
-
-  it("requires authentication outside demo mode", async () => {
+  it("requires authentication", async () => {
     mocks.getAuthenticatedUserId.mockResolvedValue(null);
 
     const res = await GET();
@@ -65,15 +47,47 @@ describe("GET /api/training", () => {
 describe("POST /api/training", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
+    // The training service is not running in unit tests.
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("connection refused")));
   });
 
-  it("refuses to start a training job in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
+  it("requires authentication", async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue(null);
 
     const res = await POST(postRequest({}));
 
-    expect(res.status).toBe(403);
-    expect(mocks.getAuthenticatedUserId).not.toHaveBeenCalled();
+    expect(res.status).toBe(401);
+    expect(mocks.createTrainingJob).not.toHaveBeenCalled();
+  });
+
+  it("creates the job for the signed-in user, clamping out-of-range hyperparameters", async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
+    mocks.createTrainingJob.mockResolvedValue({ id: "job-1", status: "pending" });
+
+    await POST(postRequest({ kind: "scorer", epochs: 9999, batch_size: 0 }));
+
+    expect(mocks.createTrainingJob).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: "user-1", kind: "scorer", epochs: 100, batch_size: 16, status: "pending" }),
+    );
+  });
+
+  it("leaves the job pending (not faked as running) when the training service is unreachable", async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
+    mocks.createTrainingJob.mockResolvedValue({ id: "job-1", status: "pending" });
+
+    const res = await POST(postRequest({}));
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).job.status).toBe("pending");
+    expect(mocks.updateTrainingJob).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when the job row cannot be created", async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
+    mocks.createTrainingJob.mockResolvedValue(null);
+
+    const res = await POST(postRequest({}));
+
+    expect(res.status).toBe(500);
   });
 });

@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   getClientIp: vi.fn(),
   decryptApiKey: vi.fn(),
-  isDemoMode: vi.fn(),
   insertQuery: vi.fn(),
   getTodayProviderSpendUsd: vi.fn(),
   recordQueryError: vi.fn(),
@@ -49,14 +48,12 @@ vi.mock("@/lib/rateLimiter", () => ({
 vi.mock("@/lib/encryption", () => ({
   decryptApiKey: mocks.decryptApiKey,
 }));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
-}));
 vi.mock("@/lib/supabase/team", () => ({
   getTeamContext: mocks.getTeamContext,
 }));
 
-import { POST } from "./route";
+import { POST, OPTIONS } from "./route";
+import { __clearKvMemory } from "@/lib/kv";
 
 const BASE_PROFILE = {
   id: "user-1",
@@ -126,6 +123,8 @@ async function readFrames(res: Response) {
 describe("POST /v1/chat/completions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Pool counters and the response cache live in module memory; start clean.
+    __clearKvMemory();
     mocks.authenticateApiKey.mockResolvedValue(null);
     mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
     mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE });
@@ -134,7 +133,6 @@ describe("POST /v1/chat/completions", () => {
     mocks.consumeCredits.mockResolvedValue({ success: true, remainingCredits: 99 });
     mocks.getClientIp.mockReturnValue("127.0.0.1");
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.insertQuery.mockResolvedValue({ data: null, error: null });
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
     mocks.getTodayProviderSpendUsd.mockResolvedValue(0);
@@ -205,13 +203,13 @@ describe("POST /v1/chat/completions", () => {
     });
     vi.stubGlobal("fetch", fetchSpy);
 
-    await POST(v1Request({ model: "gpt-4o", messages: [{ role: "user", content: "x" }] }));
+    await POST(v1Request({ model: "gpt-4o", messages: [{ role: "user", content: "x1" }] }));
     expect(JSON.parse(fetchSpy.mock.calls[0][1].body).mode).toBe("fast");
 
-    await POST(v1Request({ model: "multillm/deep", messages: [{ role: "user", content: "x" }] }));
+    await POST(v1Request({ model: "multillm/deep", messages: [{ role: "user", content: "x2" }] }));
     expect(JSON.parse(fetchSpy.mock.calls[1][1].body).mode).toBe("deep");
 
-    await POST(v1Request({ model: "multillm/code", messages: [{ role: "user", content: "x" }] }));
+    await POST(v1Request({ model: "multillm/code", messages: [{ role: "user", content: "x3" }] }));
     expect(JSON.parse(fetchSpy.mock.calls[2][1].body).mode).toBe("deep");
   });
 
@@ -239,15 +237,77 @@ describe("POST /v1/chat/completions", () => {
     expect(sentBody.max_latency_ms).toBe(5000);
   });
 
-  it("passes through /api/query errors verbatim (e.g. 402 out of credits)", async () => {
+  it("answers failures in OpenAI's error shape, keeping status, code and request id (e.g. 402 out of credits)", async () => {
     mocks.consumeCredits.mockResolvedValue({ success: false });
     vi.stubGlobal("fetch", vi.fn());
 
-    const res = await POST(v1Request({ model: "multillm/fast", messages: [{ role: "user", content: "x" }] }));
+    const res = await POST(
+      v1Request({ model: "multillm/fast", messages: [{ role: "user", content: "x" }] }, { "x-request-id": "req-abc" }),
+    );
+    const json = await res.json();
 
     expect(res.status).toBe(402);
+    // The official SDKs read error.message; a bare string here would show up
+    // as a blank error in the caller's app.
+    expect(typeof json.error).toBe("object");
+    expect(json.error.message).toMatch(/credits/i);
+    expect(json.error.type).toBe("insufficient_quota");
+    expect(json.error.param).toBeNull();
+    expect(res.headers.get("x-request-id")).toBe("req-abc");
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("keeps the machine-readable code and Retry-After on a rate-limit error", async () => {
+    mocks.checkRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 17, reason: "anon_daily_cap" });
+    vi.stubGlobal("fetch", vi.fn());
+
+    const res = await POST(v1Request({ model: "multillm/fast", messages: [{ role: "user", content: "x" }] }));
     const json = await res.json();
-    expect(json.error).toMatch(/credits/i);
+
+    expect(res.status).toBe(429);
+    expect(json.error.type).toBe("rate_limit_error");
+    expect(json.error.code).toBe("anon_daily_cap");
+    expect(res.headers.get("Retry-After")).toBe("17");
+  });
+
+  it("tells a paid account with no keys to add one, as an invalid_request_error", async () => {
+    mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
+    vi.stubGlobal("fetch", vi.fn());
+
+    const res = await POST(v1Request({ model: "multillm/fast", messages: [{ role: "user", content: "x" }] }));
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error.code).toBe("PROVIDER_KEY_REQUIRED");
+    expect(json.error.type).toBe("invalid_request_error");
+  });
+
+  it("allows cross-origin browser calls: CORS headers on success and a 204 preflight", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ENSEMBLE_OK, headers: new Headers() }),
+    );
+
+    const res = await POST(v1Request({ model: "multillm/fast", messages: [{ role: "user", content: "cors" }] }));
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    expect(res.headers.get("access-control-expose-headers")).toMatch(/x-request-id/);
+
+    const pre = await OPTIONS();
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get("access-control-allow-methods")).toMatch(/POST/);
+    expect(pre.headers.get("access-control-allow-headers")).toMatch(/Authorization/);
+  });
+
+  it("reports which key source answered and whether the cache did, under _multillm", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ENSEMBLE_OK, headers: new Headers() }),
+    );
+
+    const json = await (await POST(v1Request({ model: "multillm/fast", messages: [{ role: "user", content: "src" }] }))).json();
+
+    expect(json._multillm.provider_source).toBe("pool");
+    expect(json._multillm.cache.status).toBe("miss");
   });
 
   it("rejects a request with no messages (empty prompt) with 400", async () => {

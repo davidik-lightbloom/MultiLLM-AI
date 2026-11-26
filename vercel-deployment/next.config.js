@@ -11,6 +11,21 @@ if (process.env.VERCEL_ENV === "production" && !process.env.NEXT_PUBLIC_CONTACT_
   );
 }
 
+// There is no demo mode. A production build without a real backend would
+// serve a site that cannot sign anyone in (and previously would have faked it),
+// so refuse to build one. Preview/dev/CI builds are unaffected (CI builds with
+// placeholder values); anything that touches the database throws
+// BackendNotConfiguredError at runtime if a variable is missing. Set
+// MULTILLM_REQUIRE_BACKEND=1 to apply the same check to any build.
+const MISSING_BACKEND_ENV = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"].filter(
+  (name) => !process.env[name],
+);
+if ((process.env.VERCEL_ENV === "production" || process.env.MULTILLM_REQUIRE_BACKEND === "1") && MISSING_BACKEND_ENV.length) {
+  throw new Error(
+    `Backend not configured: ${MISSING_BACKEND_ENV.join(", ")} must be set for a production build. MultiLLM has no demo mode.`,
+  );
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,

@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   getQueryById: vi.fn(),
   checkRateLimit: vi.fn(),
   getClientIp: vi.fn(),
-  isDemoMode: vi.fn(),
 }));
 
 vi.mock("@/lib/callerAuth", () => ({ resolveCallerTenant: mocks.resolveCallerTenant }));
@@ -15,7 +14,6 @@ vi.mock("@/lib/rateLimiter", () => ({
   checkRateLimit: mocks.checkRateLimit,
   getClientIp: mocks.getClientIp,
 }));
-vi.mock("@/lib/demoMode", () => ({ isDemoMode: mocks.isDemoMode }));
 
 import { GET } from "./route";
 
@@ -45,7 +43,6 @@ const ROW = {
 describe("GET /api/queries/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.resolveCallerTenant.mockResolvedValue({ tenantId: "tenant-1", apiKey: null });
     mocks.getQueryById.mockResolvedValue({ ...ROW });
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
@@ -128,11 +125,6 @@ describe("GET /api/queries/[id]", () => {
     const json = await (await get(ID)).json();
     expect(json.candidates).toEqual([]);
     expect(json.sources).toEqual([]);
-  });
-
-  it("returns 404 in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-    expect((await get(ID)).status).toBe(404);
   });
 
   it("returns 429 with Retry-After when an API key is over its limit", async () => {

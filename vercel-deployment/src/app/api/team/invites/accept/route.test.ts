@@ -4,7 +4,6 @@ import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   acceptInvite: vi.fn(),
-  isDemoMode: vi.fn(),
   getUserById: vi.fn(),
 }));
 
@@ -18,9 +17,6 @@ vi.mock("@/lib/supabase/client", () => ({
   createServerSupabaseClient: () => ({
     auth: { admin: { getUserById: mocks.getUserById } },
   }),
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 
 import { POST } from "./route";
@@ -37,15 +33,8 @@ describe("POST /api/team/invites/accept", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getAuthenticatedUserId.mockResolvedValue("member-1");
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.getUserById.mockResolvedValue({ data: { user: { email: "friend@example.com" } }, error: null });
     mocks.acceptInvite.mockResolvedValue({ success: true, ownerId: "owner-1" });
-  });
-
-  it("refuses in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-    const res = await POST(postRequest({ token: "abc" }));
-    expect(res.status).toBe(403);
   });
 
   it("requires authentication", async () => {

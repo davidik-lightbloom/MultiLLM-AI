@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   listQueries: vi.fn(),
   checkRateLimit: vi.fn(),
   getClientIp: vi.fn(),
-  isDemoMode: vi.fn(),
 }));
 
 vi.mock("@/lib/callerAuth", () => ({ resolveCallerTenant: mocks.resolveCallerTenant }));
@@ -15,7 +14,6 @@ vi.mock("@/lib/rateLimiter", () => ({
   checkRateLimit: mocks.checkRateLimit,
   getClientIp: mocks.getClientIp,
 }));
-vi.mock("@/lib/demoMode", () => ({ isDemoMode: mocks.isDemoMode }));
 
 import { GET } from "./route";
 
@@ -24,7 +22,6 @@ const get = (qs = "") => GET(new NextRequest(`http://localhost:3000/api/queries$
 describe("GET /api/queries", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.resolveCallerTenant.mockResolvedValue({ tenantId: "tenant-1", apiKey: null });
     mocks.listQueries.mockResolvedValue({ items: [], hasMore: false });
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
@@ -35,13 +32,6 @@ describe("GET /api/queries", () => {
     mocks.resolveCallerTenant.mockResolvedValue(null);
     const res = await get();
     expect(res.status).toBe(401);
-    expect(mocks.listQueries).not.toHaveBeenCalled();
-  });
-
-  it("returns an empty list in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-    const res = await get();
-    expect(await res.json()).toEqual({ queries: [], has_more: false });
     expect(mocks.listQueries).not.toHaveBeenCalled();
   });
 

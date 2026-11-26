@@ -28,6 +28,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { POST as queryPost } from "@/app/api/query/route";
 import { resolveModel } from "@/lib/modelAliases";
 import { estimateTokens } from "@/lib/providerCost";
+import { CORS_HEADERS, preflightResponse, toOpenAiErrorResponse } from "@/lib/openaiCompat";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,6 +53,11 @@ function messagesToPrompt(messages: unknown): string {
     })
     .filter(Boolean)
     .join("\n\n");
+}
+
+// Browser clients send a preflight before the real request.
+export async function OPTIONS() {
+  return preflightResponse();
 }
 
 export async function POST(req: NextRequest) {
@@ -86,12 +92,12 @@ export async function POST(req: NextRequest) {
 
   const response = await queryPost(internalRequest as unknown as NextRequest);
 
-  // Errors (400/401/402/429/503) come back as JSON from /api/query already.
-  // Pass them through verbatim -- the message, code and request_id are all
-  // meaningful to an OpenAI SDK user, and rewriting them would lose the
-  // request_id they need for support.
+  // /api/query answers failures as {error: "text", code}. OpenAI SDKs read
+  // error.message from an {error: {message, type, code}} object, so re-shape
+  // it: the status, message, code, Retry-After and request_id all survive.
   if (!response.ok) {
-    return response;
+    // Every failure carries an id the caller can quote to us, even if they sent none.
+    return toOpenAiErrorResponse(response, req.headers.get("x-request-id") || crypto.randomUUID());
   }
 
   const decision = response.headers.get("x-multillm-decision");
@@ -203,6 +209,7 @@ export async function POST(req: NextRequest) {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
+        ...CORS_HEADERS,
         ...(decision ? { "x-multillm-decision": decision } : {}),
         ...(requestId ? { "x-request-id": requestId } : {}),
       },
@@ -243,10 +250,14 @@ export async function POST(req: NextRequest) {
         provider_failures: data?.provider_failures ?? [],
         top_score: data?.metrics?.accuracy ?? null,
         request_id: data?.request_id ?? null,
+        provider_source: data?.provider_source ?? null,
+        cache: data?.cache ?? null,
       },
     },
     {
       headers: {
+        ...CORS_HEADERS,
+        ...(response.headers.get("x-multillm-cache") ? { "x-multillm-cache": response.headers.get("x-multillm-cache")! } : {}),
         ...(decision ? { "x-multillm-decision": decision } : {}),
         ...(data?.request_id ? { "x-request-id": data.request_id } : {}),
       },

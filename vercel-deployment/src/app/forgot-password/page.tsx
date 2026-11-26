@@ -11,7 +11,7 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [sent, setSent] = useState(false);
-  const { requestPasswordReset, demoMode } = useAuth();
+  const { requestPasswordReset, backendConfigured } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,10 +45,10 @@ export default function ForgotPasswordPage() {
           </Link>
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Reset your password</h1>
           <p className="text-slate-600">We&apos;ll email you a link to choose a new one</p>
-          {demoMode && (
-            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-full text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              Demo mode — password reset requires a real Supabase backend.
+          {!backendConfigured && (
+            <div role="alert" className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-red-50 border border-red-200 text-red-700 rounded-full text-xs font-medium">
+              <span className="w-2 h-2 rounded-full bg-red-500" />
+              Accounts are unavailable: this deployment has no backend configured.
             </div>
           )}
         </div>

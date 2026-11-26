@@ -4,8 +4,6 @@ import { getProfile } from "@/lib/supabase/services";
 import { createInvite, countTeamSeatsUsed, getTeamContext, TEAM_SEAT_LIMITS } from "@/lib/supabase/team";
 import { sendEmail } from "@/lib/email";
 import { teamInviteEmail } from "@/lib/emailTemplates";
-import { isDemoMode } from "@/lib/demoMode";
-import { demoModeUnavailable } from "@/lib/demoModeApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,10 +11,6 @@ export const dynamic = "force-dynamic";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: NextRequest) {
-  if (isDemoMode()) {
-    return demoModeUnavailable("Inviting team members");
-  }
-
   const userId = await getAuthenticatedUserId();
   if (!userId) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

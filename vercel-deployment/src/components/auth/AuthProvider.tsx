@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
-import { isDemoMode } from "@/lib/demoMode";
+import { isBackendConfigured } from "@/lib/backendConfig";
 import { getBrowserSupabase } from "@/lib/supabase/browserClient";
 
 interface Profile {
@@ -30,7 +30,9 @@ interface AuthContextType {
   // -- see fetchProfile below and schema.sql's team_members comment).
   teamRole: TeamRole;
   loading: boolean;
-  demoMode: boolean;
+  // False when this deployment has no Supabase project behind it (there is no
+  // demo fallback): nobody can sign in and every account action rejects.
+  backendConfigured: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<{ needsEmailConfirmation: boolean }>;
   logout: () => Promise<void>;
@@ -48,57 +50,16 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-const DEMO_USER_KEY = "multillm_demo_user";
-
-function demoUser(email: string, name: string): User & { profile: Profile } {
-  return {
-    id: "demo-user",
-    aud: "authenticated",
-    role: "authenticated",
-    email,
-    email_confirmed_at: new Date().toISOString(),
-    phone: "",
-    confirmation_sent_at: new Date().toISOString(),
-    confirmed_at: new Date().toISOString(),
-    last_sign_in_at: new Date().toISOString(),
-    app_metadata: { provider: "email", providers: ["email"] },
-    user_metadata: { name },
-    identities: [{ identity_id: "demo-user", id: "demo-user", user_id: "demo-user", identity_data: { email }, provider: "email", last_sign_in_at: new Date().toISOString() }] as any,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    profile: {
-      id: "demo-user",
-      email,
-      name,
-      plan: "pro",
-      credits: 10000,
-      plan_expires_at: null,
-      is_active: true,
-      local_only_mode: false,
-      default_mode: "fast",
-      enabled_skills: ["general"],
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-  };
-}
-
-function loadDemoUser(): (User & { profile: Profile }) | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(DEMO_USER_KEY);
-    return raw ? (JSON.parse(raw) as User & { profile: Profile }) : null;
-  } catch {
-    return null;
-  }
-}
+const BACKEND_UNAVAILABLE =
+  "Accounts are unavailable: this deployment has no backend configured (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY).";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<(User & { profile?: Profile }) | null>(null);
   const [teamRole, setTeamRole] = useState<TeamRole>("owner");
   const [loading, setLoading] = useState(true);
-  const demoMode = isDemoMode();
-  const supabase = getBrowserSupabase();
+  const backendConfigured = isBackendConfigured();
+  // Never constructed without a backend: getBrowserSupabase() would throw.
+  const supabase = backendConfigured ? getBrowserSupabase() : null;
 
   // A team member's effective profile (plan/credits/default_mode/
   // enabled_skills) is the team owner's row, not their own -- this is NOT
@@ -107,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Name/email still come from the member's own row so the dashboard shows
   // *their* identity, not the owner's.
   const fetchProfile = async (userId: string): Promise<{ profile: Profile | null; role: TeamRole }> => {
-    const { data: membership } = await supabase
+    const { data: membership } = await supabase!
       .from("team_members")
       .select("owner_id, role")
       .eq("member_id", userId)
@@ -115,8 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (membership) {
       const [{ data: ownerProfile }, { data: ownProfile }] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", membership.owner_id).single(),
-        supabase.from("profiles").select("name, email").eq("id", userId).single(),
+        supabase!.from("profiles").select("*").eq("id", membership.owner_id).single(),
+        supabase!.from("profiles").select("name, email").eq("id", userId).single(),
       ]);
       if (ownerProfile) {
         return {
@@ -126,19 +87,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
+    const { data, error } = await supabase!.from("profiles").select("*").eq("id", userId).single();
     return { profile: error ? null : data, role: "owner" };
   };
 
   const fetchUser = async () => {
-    if (demoMode) {
-      setUser(loadDemoUser());
+    if (!backendConfigured) {
+      setUser(null);
       setTeamRole("owner");
       setLoading(false);
       return;
     }
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await supabase!.auth.getSession();
       if (session?.user) {
         const { profile, role } = await fetchProfile(session.user.id);
         setUser({ ...session.user, profile: profile || undefined });
@@ -161,48 +122,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     fetchUser();
 
-    if (!demoMode) {
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event: string, session: any) => {
-if (session?.user) {
-            const { profile, role } = await fetchProfile(session.user.id);
-            setUser({ ...session.user, profile: profile || undefined });
-            setTeamRole(role);
-          } else {
-            setUser(null);
-            setTeamRole("owner");
-          }
+    if (backendConfigured) {
+      const { data: { subscription } } = supabase!.auth.onAuthStateChange(async (event: string, session: any) => {
+        if (session?.user) {
+          const { profile, role } = await fetchProfile(session.user.id);
+          setUser({ ...session.user, profile: profile || undefined });
+          setTeamRole(role);
+        } else {
+          setUser(null);
+          setTeamRole("owner");
+        }
       });
       return () => subscription.unsubscribe();
     }
-  }, [demoMode]);
+  }, [backendConfigured]);
 
   const login = async (email: string, password: string) => {
-    if (demoMode) {
-      if (!password || password.length < 6) {
-        throw new Error("Demo mode: use a password of 6+ characters (any account works).");
-      }
-      const name = email.split("@")[0].replace(/[^a-zA-Z0-9]/g, " ") || "Demo User";
-      const u = demoUser(email, name);
-      window.localStorage.setItem(DEMO_USER_KEY, JSON.stringify(u));
-      setUser(u);
-      return;
-    }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (!backendConfigured) throw new Error(BACKEND_UNAVAILABLE);
+    const { error } = await supabase!.auth.signInWithPassword({ email, password });
     if (error) throw error;
     await fetchUser();
   };
 
   const register = async (email: string, password: string, name: string) => {
-    if (demoMode) {
-      if (!password || password.length < 6) {
-        throw new Error("Password must be at least 6 characters long.");
-      }
-      const u = demoUser(email, name || email.split("@")[0]);
-      window.localStorage.setItem(DEMO_USER_KEY, JSON.stringify(u));
-      setUser(u);
-      return { needsEmailConfirmation: false };
-    }
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name } } });
+    if (!backendConfigured) throw new Error(BACKEND_UNAVAILABLE);
+    const { data, error } = await supabase!.auth.signUp({ email, password, options: { data: { name } } });
     if (error) throw error;
     // Supabase returns a user but no session when email confirmation is
     // required (the project default) -- there's nothing to log in with yet,
@@ -215,12 +159,11 @@ if (session?.user) {
   };
 
   const logout = async () => {
-    if (demoMode) {
-      window.localStorage.removeItem(DEMO_USER_KEY);
+    if (!backendConfigured) {
       setUser(null);
       return;
     }
-    await supabase.auth.signOut();
+    await supabase!.auth.signOut();
     setUser(null);
   };
 
@@ -229,28 +172,15 @@ if (session?.user) {
   };
 
   const updateProfile = async (updates: Partial<Profile>) => {
-    if (demoMode) {
-      const current = loadDemoUser() ?? user;
-      if (!current) return;
-      const next: User & { profile: Profile } = { 
-        ...current, 
-        profile: { ...current.profile!, ...updates, id: current.profile?.id || current.id } as Profile
-      };
-      window.localStorage.setItem(DEMO_USER_KEY, JSON.stringify(next));
-      setUser(next);
-      return;
-    }
+    if (!backendConfigured) throw new Error(BACKEND_UNAVAILABLE);
     if (!user) return;
-    const { error } = await supabase.from("profiles").update(updates).eq("id", user.id);
+    const { error } = await supabase!.from("profiles").update(updates).eq("id", user.id);
     if (error) throw error;
     await fetchUser();
   };
 
   const updatePreferences = async (updates: Partial<Pick<Profile, "default_mode" | "enabled_skills" | "local_only_mode">>) => {
-    if (demoMode) {
-      await updateProfile(updates);
-      return;
-    }
+    if (!backendConfigured) throw new Error(BACKEND_UNAVAILABLE);
     const res = await fetch("/api/account/preferences", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -264,26 +194,22 @@ if (session?.user) {
   };
 
   const requestPasswordReset = async (email: string) => {
-    if (demoMode) {
-      throw new Error("Password reset isn't available in demo mode (no email backend configured).");
-    }
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    if (!backendConfigured) throw new Error(BACKEND_UNAVAILABLE);
+    const { error } = await supabase!.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     if (error) throw error;
   };
 
   const updatePassword = async (newPassword: string) => {
-    if (demoMode) {
-      throw new Error("Password reset isn't available in demo mode (no email backend configured).");
-    }
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (!backendConfigured) throw new Error(BACKEND_UNAVAILABLE);
+    const { error } = await supabase!.auth.updateUser({ password: newPassword });
     if (error) throw error;
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, teamRole, loading, demoMode, login, register, logout, refreshUser, updateProfile, updatePreferences, requestPasswordReset, updatePassword }}
+      value={{ user, teamRole, loading, backendConfigured, login, register, logout, refreshUser, updateProfile, updatePreferences, requestPasswordReset, updatePassword }}
     >
       {children}
     </AuthContext.Provider>

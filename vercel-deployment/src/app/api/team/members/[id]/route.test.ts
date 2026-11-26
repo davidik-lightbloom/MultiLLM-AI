@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   removeMember: vi.fn(),
   updateMemberRole: vi.fn(),
   leaveTeam: vi.fn(),
-  isDemoMode: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/serverAuth", () => ({
@@ -18,9 +17,6 @@ vi.mock("@/lib/supabase/team", () => ({
   removeMember: mocks.removeMember,
   updateMemberRole: mocks.updateMemberRole,
   leaveTeam: mocks.leaveTeam,
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 
 import { PATCH, DELETE } from "./route";
@@ -40,7 +36,6 @@ function patchRequest(body: unknown) {
 describe("PATCH /api/team/members/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.getAuthenticatedUserId.mockResolvedValue("owner-1");
     mocks.getTeamContext.mockResolvedValue({ tenantId: "owner-1", role: "owner" });
     mocks.updateMemberRole.mockResolvedValue(true);
@@ -82,7 +77,6 @@ describe("PATCH /api/team/members/[id]", () => {
 describe("DELETE /api/team/members/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.removeMember.mockResolvedValue(true);
     mocks.leaveTeam.mockResolvedValue(true);
   });

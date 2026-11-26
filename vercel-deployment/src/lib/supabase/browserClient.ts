@@ -1,5 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "@/types/supabase";
+import { BackendNotConfiguredError, isBackendConfigured } from "@/lib/backendConfig";
 
 // Single browser-side Supabase client for the whole app. Previously
 // AuthProvider and the billing page each constructed their own client
@@ -30,15 +31,14 @@ export function getBrowserSupabase() {
   }
 
   if (!_client) {
-    // AuthProvider builds this client on every render, including in demo mode
-    // (Supabase not configured -- see lib/demoMode.ts), where it is never
-    // actually called. @supabase/ssr throws on empty credentials, which
-    // crashed the entire app in the browser instead of letting demo mode run,
-    // so fall back to inert placeholders. They point nowhere real; any call
-    // that did slip through would simply fail to connect.
+    // No placeholder credentials: a deployment without a backend must say so
+    // (AuthProvider checks isBackendConfigured() first and never gets here).
+    if (!isBackendConfigured()) {
+      throw new BackendNotConfiguredError(["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"]);
+    }
     _client = createBrowserClient<Database>(
-      process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321",
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "demo-mode-placeholder-key"
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     );
   }
   return _client;

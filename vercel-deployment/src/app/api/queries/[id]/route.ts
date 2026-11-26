@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getQueryById } from "@/lib/supabase/services";
 import { resolveCallerTenant } from "@/lib/callerAuth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimiter";
-import { isDemoMode } from "@/lib/demoMode";
 import { isUuid } from "@/lib/queryHistory";
 import { shareLinksEnabled } from "@/lib/shareLinks";
 
@@ -19,10 +18,6 @@ export const dynamic = "force-dynamic";
 // What is NOT stored, and so not returned: provider failures and the routing
 // decision. Those are only in the live response.
 export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
-  if (isDemoMode()) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
   const caller = await resolveCallerTenant(req);
   if (!caller) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

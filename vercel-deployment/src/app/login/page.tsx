@@ -16,7 +16,7 @@ export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState("");
   const router = useRouter();
-  const { login, register, demoMode } = useAuth();
+  const { login, register, backendConfigured } = useAuth();
 
   // /auth/confirm redirects here with this param when a magic-link/recovery
   // token_hash fails verifyOtp (expired, already used, or malformed).
@@ -83,10 +83,10 @@ export default function LoginPage() {
               ? "Start running ensemble LLMs in seconds"
               : "Sign in to access your dashboard"}
           </p>
-          {demoMode && (
-            <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-full text-xs font-medium">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              Demo mode — any email + 6-char password works. Connect Supabase to enable real accounts.
+          {!backendConfigured && (
+            <div role="alert" className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-red-50 border border-red-200 text-red-700 rounded-full text-xs font-medium">
+              <span className="w-2 h-2 rounded-full bg-red-500" />
+              Accounts are unavailable: this deployment has no backend configured.
             </div>
           )}
         </div>

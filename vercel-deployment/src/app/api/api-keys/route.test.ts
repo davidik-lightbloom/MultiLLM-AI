@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   getProfile: vi.fn(),
   createPlatformApiKey: vi.fn(),
   getPlatformApiKeys: vi.fn(),
-  isDemoMode: vi.fn(),
   getTeamContext: vi.fn(),
 }));
 
@@ -17,9 +16,6 @@ vi.mock("@/lib/supabase/services", () => ({
   getProfile: mocks.getProfile,
   createPlatformApiKey: mocks.createPlatformApiKey,
   getPlatformApiKeys: mocks.getPlatformApiKeys,
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 vi.mock("@/lib/supabase/team", () => ({
   getTeamContext: mocks.getTeamContext,
@@ -40,7 +36,6 @@ describe("POST /api/api-keys", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
   });
 
@@ -51,15 +46,6 @@ describe("POST /api/api-keys", () => {
 
     expect(res.status).toBe(403);
     expect(mocks.createPlatformApiKey).not.toHaveBeenCalled();
-  });
-
-  it("refuses to generate a key in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-
-    const res = await POST(postRequest({ name: "Key", tier: "free" }));
-
-    expect(res.status).toBe(403);
-    expect(mocks.getAuthenticatedUserId).not.toHaveBeenCalled();
   });
 
   it("rejects a free-plan account requesting an enterprise-tier key, even calling the API directly", async () => {

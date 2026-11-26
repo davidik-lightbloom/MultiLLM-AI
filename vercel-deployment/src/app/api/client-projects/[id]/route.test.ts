@@ -4,7 +4,6 @@ const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   getClientProject: vi.fn(),
   deleteClientProject: vi.fn(),
-  isDemoMode: vi.fn(),
   getTeamContext: vi.fn(),
 }));
 
@@ -14,9 +13,6 @@ vi.mock("@/lib/supabase/serverAuth", () => ({
 vi.mock("@/lib/supabase/services", () => ({
   getClientProject: mocks.getClientProject,
   deleteClientProject: mocks.deleteClientProject,
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 vi.mock("@/lib/supabase/team", () => ({
   getTeamContext: mocks.getTeamContext,
@@ -32,7 +28,6 @@ function params(id: string) {
 describe("DELETE /api/client-projects/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
   });
 
@@ -44,15 +39,6 @@ describe("DELETE /api/client-projects/[id]", () => {
 
     expect(res.status).toBe(403);
     expect(mocks.getClientProject).not.toHaveBeenCalled();
-  });
-
-  it("refuses to delete a client project in demo mode", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-
-    const res = await DELETE(new Request("http://localhost/api/client-projects/p1"), params("p1"));
-
-    expect(res.status).toBe(403);
-    expect(mocks.getAuthenticatedUserId).not.toHaveBeenCalled();
   });
 
   it("requires authentication", async () => {

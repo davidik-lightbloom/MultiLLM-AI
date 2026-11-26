@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   cancelInvite: vi.fn(),
-  isDemoMode: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/serverAuth", () => ({
@@ -11,9 +10,6 @@ vi.mock("@/lib/supabase/serverAuth", () => ({
 }));
 vi.mock("@/lib/supabase/team", () => ({
   cancelInvite: mocks.cancelInvite,
-}));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
 }));
 
 import { DELETE } from "./route";
@@ -25,7 +21,6 @@ function params(id: string) {
 describe("DELETE /api/team/invites/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.getAuthenticatedUserId.mockResolvedValue("owner-1");
   });
 

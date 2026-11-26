@@ -25,14 +25,14 @@ interface SubscriptionRow {
 }
 
 export default function BillingPage() {
-  const { user, demoMode } = useAuth();
+  const { user } = useAuth();
   const userId = user?.id || "";
 
   const [subscription, setSubscription] = useState<SubscriptionRow | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!userId || demoMode) {
+    if (!userId) {
       setLoading(false);
       return;
     }
@@ -46,7 +46,7 @@ export default function BillingPage() {
       setSubscription((data as SubscriptionRow) || null);
       setLoading(false);
     })();
-  }, [userId, demoMode]);
+  }, [userId]);
 
   const formatDate = (date: string) => new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
@@ -63,10 +63,6 @@ export default function BillingPage() {
   // There is no payment processor -- every plan change is a manual request
   // sent to a real person by email, never an automated self-serve flow.
   const handleUpgrade = (tierId: "free" | "pro" | "enterprise") => {
-    if (demoMode) {
-      toast.error("Billing requires a real account (demo mode has no billing backend).");
-      return;
-    }
     const tierName = SUBSCRIPTION_TIERS.find((t) => t.id === tierId)?.name || tierId;
     const action = tierId === "free" ? "downgrade to" : "upgrade to";
     window.location.href = contactMailto(
@@ -76,10 +72,6 @@ export default function BillingPage() {
   };
 
   const handleRequestCancellation = () => {
-    if (demoMode) {
-      toast.error("Billing requires a real account (demo mode has no billing backend).");
-      return;
-    }
     window.location.href = contactMailto(
       "MultiLLM subscription cancellation",
       `Hi, I'd like to cancel my subscription.${userId ? `\n\nAccount: ${userId}` : ""}`
@@ -144,7 +136,7 @@ export default function BillingPage() {
                       </div>
                     )}
 
-                    {currentPlan !== "free" && !demoMode && (
+                    {currentPlan !== "free" && (
                       <button
                         onClick={handleRequestCancellation}
                         className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold transition-colors flex items-center justify-center gap-2"
@@ -260,7 +252,7 @@ export default function BillingPage() {
                   arrangements are sent by email when you upgrade, and any question about an existing invoice goes
                   straight to a real person.
                 </p>
-                {currentPlan !== "free" && !demoMode ? (
+                {currentPlan !== "free" ? (
                   <button
                     onClick={() =>
                       (window.location.href = contactMailto(

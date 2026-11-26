@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { listQueries } from "@/lib/supabase/services";
 import { resolveCallerTenant } from "@/lib/callerAuth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimiter";
-import { isDemoMode } from "@/lib/demoMode";
 import { parseLimit, parseOffset, parseSearch } from "@/lib/queryHistory";
 
 export const runtime = "nodejs";
@@ -14,12 +13,6 @@ export const dynamic = "force-dynamic";
 // (no answer, candidates or sources) -- fetch one in full with
 // GET /api/queries/{id}. Reads cost no credits.
 export async function GET(req: NextRequest) {
-  // Demo mode has no real session or history; an empty list keeps the page
-  // working rather than erroring (same approach as /api/analytics).
-  if (isDemoMode()) {
-    return NextResponse.json({ queries: [], has_more: false });
-  }
-
   const caller = await resolveCallerTenant(req);
   if (!caller) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

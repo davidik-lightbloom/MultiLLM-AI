@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/supabase/serverAuth";
 import { cancelInvite } from "@/lib/supabase/team";
-import { isDemoMode } from "@/lib/demoMode";
-import { demoModeUnavailable } from "@/lib/demoModeApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
-  if (isDemoMode()) {
-    return demoModeUnavailable("Cancelling team invites");
-  }
-
   const params = await props.params;
   const userId = await getAuthenticatedUserId();
   if (!userId) {

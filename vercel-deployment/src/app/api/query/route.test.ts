@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   getClientIp: vi.fn(),
   decryptApiKey: vi.fn(),
-  isDemoMode: vi.fn(),
   insertQuery: vi.fn(),
   getTodayProviderSpendUsd: vi.fn(),
   recordQueryError: vi.fn(),
@@ -46,14 +45,13 @@ vi.mock("@/lib/rateLimiter", () => ({
 vi.mock("@/lib/encryption", () => ({
   decryptApiKey: mocks.decryptApiKey,
 }));
-vi.mock("@/lib/demoMode", () => ({
-  isDemoMode: mocks.isDemoMode,
-}));
 vi.mock("@/lib/supabase/team", () => ({
   getTeamContext: mocks.getTeamContext,
 }));
 
 import { POST } from "./route";
+import { __clearKvMemory } from "@/lib/kv";
+import { BackendNotConfiguredError } from "@/lib/backendConfig";
 
 const BASE_PROFILE = {
   id: "user-1",
@@ -82,6 +80,8 @@ function postRequest(body: unknown) {
 describe("POST /api/query", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Pool counters and the response cache live in module memory; start clean.
+    __clearKvMemory();
     mocks.authenticateApiKey.mockResolvedValue(null);
     mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
     mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE });
@@ -90,7 +90,6 @@ describe("POST /api/query", () => {
     mocks.consumeCredits.mockResolvedValue({ success: true, remainingCredits: 99 });
     mocks.getClientIp.mockReturnValue("127.0.0.1");
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
-    mocks.isDemoMode.mockReturnValue(false);
     mocks.insertQuery.mockResolvedValue({ data: null, error: null });
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
     mocks.getTodayProviderSpendUsd.mockResolvedValue(0);
@@ -117,6 +116,36 @@ describe("POST /api/query", () => {
 
     expect(res.status).toBe(503);
     expect(json.code).toBe("ENSEMBLE_UNAVAILABLE");
+  });
+
+  it("answers 503 BACKEND_NOT_CONFIGURED (JSON, not an empty 500) when the database is not configured", async () => {
+    mocks.authenticateApiKey.mockRejectedValue(new BackendNotConfiguredError(["SUPABASE_SERVICE_ROLE_KEY"]));
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const res = await POST(postRequest({ prompt: "hello" }));
+
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe("BACKEND_NOT_CONFIGURED");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("treats an anonymous caller as the free tier: strict rate limit, no Deep Review", async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue(null);
+    mocks.getProfile.mockResolvedValue(null);
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ answer: "ok", candidates: [], sources: [], providers_used: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await POST(postRequest({ prompt: "hello", deep_review: true }));
+
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(expect.objectContaining({ tier: "free", identityKey: undefined }));
+    const sent = JSON.parse(fetchSpy.mock.calls[0][1].body);
+    expect(sent.deep_review).toBeUndefined();
   });
 
   it("rejects a deactivated account with 403, without ever calling the ensemble", async () => {
@@ -163,34 +192,6 @@ describe("POST /api/query", () => {
 
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("42");
-  });
-
-  it("treats demo-mode requests as pro-tier (rate limit + Deep Review), scoped per-IP", async () => {
-    mocks.isDemoMode.mockReturnValue(true);
-    mocks.getAuthenticatedUserId.mockResolvedValue(null);
-    mocks.getClientIp.mockReturnValue("198.51.100.7");
-    const fetchSpy = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        answer: "The answer.",
-        candidates: [{ provider_name: "openai", model: "gpt-4o-mini" }],
-        sources: [],
-        metrics: { top_score: 0.9, latency_ms: 1200 },
-        providers_used: ["openai"],
-      }),
-    });
-    vi.stubGlobal("fetch", fetchSpy);
-
-    const res = await POST(postRequest({ prompt: "hello", deep_review: true }));
-
-    expect(res.status).toBe(200);
-    expect(mocks.checkRateLimit).toHaveBeenCalledWith(
-      expect.objectContaining({ tier: "pro", identityKey: "demo:198.51.100.7" })
-    );
-    const sentBody = JSON.parse(fetchSpy.mock.calls[0][1].body);
-    expect(sentBody.deep_review).toBe(true);
-    // No real session -- credits are never touched in demo mode.
-    expect(mocks.consumeCredits).not.toHaveBeenCalled();
   });
 
   it("forwards the ensemble's x-multillm-decision header to the caller", async () => {
@@ -493,8 +494,11 @@ describe("POST /api/query", () => {
       expect(freeBody.mode).toBe("deep");
       expect(freeBody.deep_review).toBeFalsy();
 
-      // Pro plan: same mode='deep' request now also gets Deep Review.
+      // Pro plan: same mode='deep' request now also gets Deep Review. A paid
+      // account runs on its own provider keys, so give it one.
       mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
+      mocks.getApiKeys.mockResolvedValue([{ id: "k1", provider: "groq", encrypted_key: "enc" }]);
+      mocks.decryptApiKey.mockResolvedValue("customer-groq-key");
       const proFetchSpy = vi.fn().mockResolvedValue(
         jsonResponse({ answer: "Deep answer.", candidates: [], sources: [], metrics: {} })
       );
@@ -722,6 +726,199 @@ describe("POST /api/query", () => {
       expect(mocks.insertQuery).toHaveBeenCalledWith(
         expect.objectContaining({ user_id: "user-1", actor_id: "user-1" })
       );
+    });
+  });
+
+  describe("provider source, pool caps and response cache", () => {
+    const OK = { answer: "Merged answer.", candidates: [], sources: [], metrics: {}, provider_failures: [] };
+    const okFetch = (body: Record<string, unknown> = OK) =>
+      vi.fn().mockResolvedValue({ ok: true, json: async () => body, headers: new Headers() });
+    const sent = (spy: ReturnType<typeof vi.fn>, call = 0) => JSON.parse(spy.mock.calls[call][1].body);
+    const KEY_ROW = { id: "k1", provider: "groq", encrypted_key: "enc" };
+
+    beforeEach(() => {
+      mocks.decryptApiKey.mockResolvedValue("customer-groq-key");
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("sends a free account's query to the pool and says so", async () => {
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const res = await POST(postRequest({ prompt: "pool question" }));
+      const json = await res.json();
+
+      expect(sent(fetchSpy).key_policy).toBe("pool_fallback");
+      expect(sent(fetchSpy).provider_keys).toBeUndefined();
+      expect(json.provider_source).toBe("pool");
+      expect(res.headers.get("x-multillm-cache")).toBe("miss");
+    });
+
+    it("refuses a paid account that has no keys of its own, before charging a credit or calling a provider", async () => {
+      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const res = await POST(postRequest({ prompt: "paid question" }));
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe("PROVIDER_KEY_REQUIRED");
+      expect(mocks.consumeCredits).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it("runs a paid account on its own keys only", async () => {
+      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
+      mocks.getApiKeys.mockResolvedValue([KEY_ROW]);
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const res = await POST(postRequest({ prompt: "paid question" }));
+
+      expect(res.status).toBe(200);
+      expect(sent(fetchSpy).key_policy).toBe("byok_only");
+      expect(sent(fetchSpy).provider_keys).toEqual({ groq: ["customer-groq-key"] });
+      expect((await res.json()).provider_source).toBe("own_keys");
+    });
+
+    it("keeps a pilot (paid plan with an expiry) on the pool", async () => {
+      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro", plan_expires_at: "2099-01-01T00:00:00Z" });
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const res = await POST(postRequest({ prompt: "pilot question" }));
+
+      expect(res.status).toBe(200);
+      expect(sent(fetchSpy).key_policy).toBe("pool_fallback");
+    });
+
+    it("lets a rollout switch put paid accounts on the pool", async () => {
+      vi.stubEnv("POOL_FOR_PAID", "1");
+      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      expect((await POST(postRequest({ prompt: "q" }))).status).toBe(200);
+      expect(sent(fetchSpy).key_policy).toBe("pool_fallback");
+    });
+
+    it("serves an identical repeat from the cache: no provider call, no second credit", async () => {
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const first = await POST(postRequest({ prompt: "Cache me" }));
+      const second = await POST(postRequest({ prompt: "  Cache   me " }));
+      const json = await second.json();
+
+      expect(first.headers.get("x-multillm-cache")).toBe("miss");
+      expect(second.headers.get("x-multillm-cache")).toBe("hit");
+      expect(json.answer).toBe("Merged answer.");
+      expect(json.cache.status).toBe("hit");
+      expect(typeof json.cache.age_seconds).toBe("number");
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(mocks.consumeCredits).toHaveBeenCalledTimes(1);
+    });
+
+    it("never shares a cached answer between accounts", async () => {
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await POST(postRequest({ prompt: "Same words" }));
+      mocks.getAuthenticatedUserId.mockResolvedValue("user-2");
+      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, id: "user-2" });
+      const other = await POST(postRequest({ prompt: "Same words" }));
+
+      expect(other.headers.get("x-multillm-cache")).toBe("miss");
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("honours cache:false and bypasses the cache", async () => {
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await POST(postRequest({ prompt: "fresh please" }));
+      const second = await POST(postRequest({ prompt: "fresh please", cache: false }));
+
+      expect(second.headers.get("x-multillm-cache")).toBe("bypass");
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not cache when the account's own keys are involved", async () => {
+      mocks.getApiKeys.mockResolvedValue([KEY_ROW]);
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const first = await POST(postRequest({ prompt: "private" }));
+      const second = await POST(postRequest({ prompt: "private" }));
+
+      expect(first.headers.get("x-multillm-cache")).toBe("bypass");
+      expect(second.headers.get("x-multillm-cache")).toBe("bypass");
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not cache a partial answer", async () => {
+      const partial = { ...OK, provider_failures: [{ provider_name: "X", bot_name: "Y", reason: "timeout" }] };
+      const fetchSpy = okFetch(partial);
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await POST(postRequest({ prompt: "flaky" }));
+      const second = await POST(postRequest({ prompt: "flaky" }));
+
+      expect(second.headers.get("x-multillm-cache")).toBe("miss");
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops a free account at its daily pool cap without charging or calling a provider", async () => {
+      vi.stubEnv("POOL_DAILY_QUERIES_PER_ACCOUNT", "1");
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      expect((await POST(postRequest({ prompt: "one" }))).status).toBe(200);
+      const blocked = await POST(postRequest({ prompt: "two" }));
+      const json = await blocked.json();
+
+      expect(blocked.status).toBe(429);
+      expect(json.code).toBe("pool_account_daily_cap");
+      expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(mocks.consumeCredits).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers 503 when the shared pool is used up for the day", async () => {
+      vi.stubEnv("POOL_DAILY_QUERIES_GLOBAL", "0");
+      vi.stubGlobal("fetch", okFetch());
+
+      const res = await POST(postRequest({ prompt: "anything" }));
+
+      expect(res.status).toBe(503);
+      expect((await res.json()).code).toBe("pool_global_daily_cap");
+    });
+
+    it("lets an account with its own keys carry on from them once the pool cap is reached", async () => {
+      vi.stubEnv("POOL_DAILY_QUERIES_PER_ACCOUNT", "1");
+      mocks.getApiKeys.mockResolvedValue([KEY_ROW]);
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await POST(postRequest({ prompt: "one" }));
+      const second = await POST(postRequest({ prompt: "two" }));
+
+      expect(second.status).toBe(200);
+      expect(sent(fetchSpy, 1).key_policy).toBe("byok_only");
+      expect((await second.json()).provider_source).toBe("own_keys");
+    });
+
+    it("does not touch the pool or cache for local-only requests", async () => {
+      vi.stubEnv("POOL_DAILY_QUERIES_GLOBAL", "0");
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const res = await POST(postRequest({ prompt: "local", local_only: true }));
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-multillm-cache")).toBe("bypass");
     });
   });
 });

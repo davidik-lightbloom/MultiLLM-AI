@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createQueryShare, revokeQueryShare, type ShareOutcome } from "@/lib/supabase/services";
 import { resolveCallerTenant, type CallerTenant } from "@/lib/callerAuth";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimiter";
-import { isDemoMode } from "@/lib/demoMode";
 import { isUuid } from "@/lib/queryHistory";
 import { generateShareToken, shareLinksEnabled, sharePath } from "@/lib/shareLinks";
 
@@ -39,8 +38,8 @@ function outcomeToResponse(outcome: ShareOutcome, onOk: (token: string | null) =
 type Gate = { response: NextResponse } | { response?: undefined; caller: CallerTenant; id: string };
 
 async function gate(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<Gate> {
-  // Demo mode has no database (the client is a mock), so refuse before it is reached.
-  if (isDemoMode() || !shareLinksEnabled()) return { response: notFound() };
+  // Sharing ships dark: refuse before touching the database unless it is switched on.
+  if (!shareLinksEnabled()) return { response: notFound() };
 
   const caller = await resolveCallerTenant(req);
   if (!caller) {
