@@ -1,4 +1,4 @@
-import { CheckCircle2, Gauge, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Gauge, Sparkles } from "lucide-react";
 
 export const metadata = {
   title: "Test Results",
@@ -37,8 +37,8 @@ export default function TestResultsPage() {
 
       <div className="grid sm:grid-cols-3 gap-4 mb-12">
         <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-6 text-center">
-          <div className="text-3xl font-bold text-emerald-600">98/98</div>
-          <div className="text-sm text-slate-500 mt-1">Unit tests passing</div>
+          <div className="text-3xl font-bold text-emerald-600">202/202</div>
+          <div className="text-sm text-slate-500 mt-1">Python tests passing (<code>pytest -q --ignore=vercel-deployment</code>)</div>
         </div>
         <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-6 text-center">
           <div className="text-3xl font-bold text-ink-600">0.007</div>
@@ -49,6 +49,45 @@ export default function TestResultsPage() {
           <div className="text-sm text-slate-500 mt-1">Params, both models combined</div>
         </div>
       </div>
+
+      <section id="ensemble-evaluation" className="bg-white rounded-2xl shadow-sm ring-1 ring-amber-200 p-8 mb-8">
+        <div className="flex items-center gap-2 mb-4">
+          <AlertTriangle className="w-5 h-5 text-amber-600" />
+          <h2 className="text-xl font-bold text-slate-900">Does the ensemble beat one model? Not yet measured.</h2>
+        </div>
+        <p className="text-slate-600 mb-4">
+          This is the question that matters most, and we do not have an answer. We ran the first evaluation on 26
+          November 2026 and it came out <strong>inconclusive</strong>, so nothing below is evidence either way.
+        </p>
+        <ul className="list-disc pl-5 space-y-2 text-slate-600 mb-4">
+          <li>
+            <strong>Too few models answered.</strong> Of the four providers, one (Groq) answered every question, one
+            (OpenRouter) answered about a third before rate limiting, one (Gemini) was out of free quota and one
+            (Mistral) had no API budget. A test of &quot;several models versus one&quot; needs several working models.
+          </li>
+          <li>
+            <strong>Check mode produced no results.</strong> No checking model answered, so how often Check is right,
+            and whether its agreement figure means anything, is still unknown. That figure is uncalibrated.
+          </li>
+          <li>
+            <strong>The question set is small and easy.</strong> 50 closed-answer questions on which current models are
+            right about 96% of the time leave little room for any difference to appear.
+          </li>
+        </ul>
+        <p className="text-slate-600 mb-4">
+          The run did find one real bug, which is fixed: the privacy filter treated any long run of digits as a phone
+          number, so a correct answer such as <code className="text-sm bg-slate-100 px-1.5 py-0.5 rounded">109739369</code>{" "}
+          was replaced with a redaction placeholder. Phones now need a real shape and cards are checked with the Luhn
+          test.
+        </p>
+        <p className="text-sm text-slate-500">
+          The questions, the grading rules and the statistics were written and committed before any model was run, so
+          they cannot be tuned to a result. Reproduce with{" "}
+          <code className="text-sm bg-slate-100 px-1.5 py-0.5 rounded">python eval/run_eval.py</code>; it checks which
+          providers answer, runs only those, and records the ones it left out. We will publish the next run here
+          whatever it shows, including the cases where the ensemble does no better than one model.
+        </p>
+      </section>
 
       <section className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-8 mb-8">
         <div className="flex items-center gap-2 mb-4">
