@@ -74,6 +74,7 @@ export async function POST(req: NextRequest) {
   // Forward the caller's own provider allowlist / cost / latency constraints
   // if they used them; these are documented on /api/query too.
   if (Array.isArray(body?.providers_only)) internalBody.providers_only = body.providers_only;
+  if (body?.no_log === true) internalBody.no_log = true;
   if (typeof body?.max_cost_usd === "number") internalBody.max_cost_usd = body.max_cost_usd;
   if (typeof body?.max_latency_ms === "number") internalBody.max_latency_ms = body.max_latency_ms;
 
@@ -86,6 +87,7 @@ export async function POST(req: NextRequest) {
       "content-type": "application/json",
       ...(req.headers.get("authorization") ? { authorization: req.headers.get("authorization")! } : {}),
       ...(req.headers.get("x-request-id") ? { "x-request-id": req.headers.get("x-request-id")! } : {}),
+      ...(req.headers.get("x-multillm-no-log") ? { "x-multillm-no-log": req.headers.get("x-multillm-no-log")! } : {}),
     },
     body: JSON.stringify(internalBody),
   });

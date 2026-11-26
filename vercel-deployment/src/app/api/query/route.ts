@@ -173,6 +173,10 @@ async function handlePost(req: NextRequest) {
   let requestedLocalOnly = false;
   let requestedMode: "fast" | "deep" | null = null;
   let requestedNoCache = false;
+  // No-logging mode: this request leaves no trace in history or the cache.
+  // Either the body flag or the header (the header is for OpenAI-SDK callers,
+  // who can set default headers but not extra body fields).
+  let noLog = req.headers.get("x-multillm-no-log") === "1";
 
   // Programmatic access via a generated API key takes precedence over the
   // dashboard's own logged-in session. Neither is ever taken from the
@@ -191,7 +195,7 @@ async function handlePost(req: NextRequest) {
   // not saved, so have none). Assigned up front rather than read back from the
   // insert so it can go in a response *header*, which a streaming response
   // must send before the answer exists. GET /api/queries/{id} reads it back.
-  const queryId = userId ? crypto.randomUUID() : null;
+  let queryId = userId ? crypto.randomUUID() : null;
 
   try {
     const body = await req.json();
@@ -201,6 +205,9 @@ async function handlePost(req: NextRequest) {
     requestedStream = body?.stream === true;
     requestedLocalOnly = body?.local_only === true;
     requestedNoCache = body?.cache === false;
+    if (body?.no_log === true) noLog = true;
+    // A no-log request is never saved, so it has no history id either.
+    if (noLog) queryId = null;
     requestedMode = body?.mode === "deep" ? "deep" : body?.mode === "fast" ? "fast" : null;
     options = {
       bot_count: body?.bot_count,
@@ -322,6 +329,7 @@ async function handlePost(req: NextRequest) {
     keyPolicy === "pool_fallback" &&
     !hasOwnKeys &&
     !requestedNoCache &&
+    !noLog &&
     cacheTtl > 0;
   const cacheScope = userId ? `user:${userId}` : `ip:${getClientIp(req)}`;
   const cacheKey = cacheable
@@ -562,12 +570,14 @@ async function handlePost(req: NextRequest) {
       // Which key source served this and whether it came from the cache. A hit
       // used no provider, no credit and no pool allowance.
       provider_source: keyPolicy === "byok_only" ? "own_keys" : hasOwnKeys ? "own_keys_then_pool" : "pool",
+      ...(noLog ? { no_log: true } : {}),
       cache: { status: cacheStatus, ...(cacheHit ? { age_seconds: cacheHit.ageSeconds } : {}) },
     },
     {
       headers: {
         "x-request-id": requestId,
         "x-multillm-cache": cacheStatus,
+        ...(noLog ? { "x-multillm-no-log": "1" } : {}),
         ...(ensembleDecision ? { "x-multillm-decision": ensembleDecision } : {}),
         ...(savedQueryId ? { "x-multillm-query-id": savedQueryId } : {}),
       },

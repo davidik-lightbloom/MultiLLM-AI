@@ -921,4 +921,89 @@ describe("POST /api/query", () => {
       expect(res.headers.get("x-multillm-cache")).toBe("bypass");
     });
   });
+
+  describe("no-logging mode", () => {
+    const OK = { answer: "Merged answer.", candidates: [], sources: [], metrics: {}, provider_failures: [] };
+    const okFetch = () => vi.fn().mockResolvedValue({ ok: true, json: async () => OK, headers: new Headers() });
+
+    it("saves a normal signed-in query, as the control for the tests below", async () => {
+      vi.stubGlobal("fetch", okFetch());
+      const json = await (await POST(postRequest({ prompt: "keep this" }))).json();
+      expect(mocks.insertQuery).toHaveBeenCalledTimes(1);
+      expect(json.query_id).toBeTruthy();
+    });
+
+    it("saves nothing and returns no history id when the body says no_log", async () => {
+      vi.stubGlobal("fetch", okFetch());
+      const res = await POST(postRequest({ prompt: "private", no_log: true }));
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(mocks.insertQuery).not.toHaveBeenCalled();
+      expect(json.query_id).toBeNull();
+      expect(json.no_log).toBe(true);
+      expect(res.headers.get("x-multillm-query-id")).toBeNull();
+      expect(res.headers.get("x-multillm-no-log")).toBe("1");
+    });
+
+    it("honours the header too, for callers that cannot add body fields", async () => {
+      vi.stubGlobal("fetch", okFetch());
+      const res = await POST(
+        new NextRequest("http://localhost:3000/api/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-multillm-no-log": "1" },
+          body: JSON.stringify({ prompt: "private" }),
+        }),
+      );
+      expect(mocks.insertQuery).not.toHaveBeenCalled();
+      expect((await res.json()).no_log).toBe(true);
+    });
+
+    it("does not put the answer in the response cache, so a repeat is a fresh call", async () => {
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const first = await POST(postRequest({ prompt: "same words", no_log: true }));
+      const second = await POST(postRequest({ prompt: "same words", no_log: true }));
+
+      expect(first.headers.get("x-multillm-cache")).toBe("bypass");
+      expect(second.headers.get("x-multillm-cache")).toBe("bypass");
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not leave an earlier logged answer to be served to a no-log request", async () => {
+      const fetchSpy = okFetch();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await POST(postRequest({ prompt: "cached before" }));
+      const res = await POST(postRequest({ prompt: "cached before", no_log: true }));
+
+      expect(res.headers.get("x-multillm-cache")).toBe("bypass");
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not save a streamed answer either", async () => {
+      const done = { event: "done", answer: "Streamed.", candidates: [], sources: [], metrics: {}, providers_used: [] };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          body: new ReadableStream({
+            start(c) {
+              c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(done)}
+
+`));
+              c.close();
+            },
+          }),
+        }),
+      );
+
+      const res = await POST(postRequest({ prompt: "private", stream: true, no_log: true }));
+      await res.text();
+
+      expect(mocks.insertQuery).not.toHaveBeenCalled();
+      expect(res.headers.get("x-multillm-query-id")).toBeNull();
+    });
+  });
 });

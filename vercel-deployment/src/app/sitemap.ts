@@ -26,7 +26,9 @@ const ROUTES: { path: string; priority: number; changeFrequency: MetadataRoute.S
     priority: 0.6,
     changeFrequency: "monthly" as const,
   })),
+  { path: "/tools/check", priority: 0.6, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.4, changeFrequency: "monthly" },
+  { path: "/legal/subprocessors", priority: 0.3, changeFrequency: "monthly" },
   { path: "/test-results", priority: 0.3, changeFrequency: "monthly" },
 ];
 

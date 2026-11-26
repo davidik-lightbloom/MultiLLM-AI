@@ -32,6 +32,18 @@ export default function ToolsIndex() {
             </span>
           </Link>
         ))}
+        <Link
+          href="/tools/check"
+          className="surface group flex flex-col p-5 transition-colors hover:border-ink-300"
+        >
+          <h2 className="font-semibold tracking-tight text-ink-700">Check a draft</h2>
+          <p className="mt-1.5 flex-1 text-sm text-ink-500">
+            Paste an AI answer and the sources it should rest on. Each claim is checked, with the quote that backs it.
+          </p>
+          <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-ink-700">
+            Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </span>
+        </Link>
       </div>
     </div>
   );

@@ -99,6 +99,16 @@ export default function PrivacyPage() {
           advertising trackers.
         </p>
 
+        <h2 id="no-log">Keeping a request out of storage</h2>
+        <p>
+          Send <code>&quot;no_log&quot;: true</code> with a request (or the header <code>x-multillm-no-log: 1</code>) and
+          that request is not saved to your history, gets no history id, and is not placed in the answer cache. It does
+          not change what the model providers receive, or what Vercel logs for the request. Check mode never saves
+          what you paste. The services that handle data for MultiLLM are listed on the{" "}
+          <Link href="/legal/subprocessors">subprocessors page</Link>, and there is a{" "}
+          <Link href="/legal/dpa">draft data processing agreement</Link> (not yet reviewed by a lawyer).
+        </p>
+
         <h2 id="delete">Deleting your data</h2>
         <p>
           You can delete your account in <Link href="/dashboard/settings">Settings</Link>. That removes your account
