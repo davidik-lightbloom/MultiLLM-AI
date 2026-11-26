@@ -1,0 +1,128 @@
+{
+  "name": "check-claims",
+  "version": 1,
+  "written": "2026-11-26",
+  "note": "10 short fictional source passages, 5 claims each (22 supported, 18 contradicted, 10 unsupported by the passage). The passages are invented so no model can answer from prior knowledge. Gold labels follow from how each claim was constructed: supported = a paraphrase of a stated fact, contradicted = a stated fact with one value changed, unsupported = a plausible statement the passage never makes. Claims marked world_true are true in the real world but absent from the passage; a source-based check must still not call them supported. Written by the product's author, so it tests the verification step on clean cases and says little about messy real documents.",
+  "passages": [
+    {
+      "id": "p01",
+      "label": "Company profile",
+      "text": "Hollóvár Ltd. was founded in 2009 in Szeged and builds irrigation controllers for greenhouses. In 2023 it employed 54 people and reported revenue of EUR 4.8 million, up 9 percent from 2022. Its largest market is Austria, which accounts for roughly a third of sales. The company has never taken outside investment.",
+      "claims": [
+        {"id": "p01c1", "text": "Hollóvár was founded in 2009.", "gold": "supported"},
+        {"id": "p01c2", "text": "Hollóvár employed 54 people in 2023.", "gold": "supported"},
+        {"id": "p01c3", "text": "Hollóvár's revenue in 2023 was EUR 6.1 million.", "gold": "contradicted"},
+        {"id": "p01c4", "text": "Hollóvár has raised venture capital funding.", "gold": "contradicted"},
+        {"id": "p01c5", "text": "Hollóvár opened a second factory in 2021.", "gold": "unsupported"}
+      ]
+    },
+    {
+      "id": "p02",
+      "label": "Library rules",
+      "text": "Under the Ferenczy Library's lending rules, adult members may borrow up to 8 items at a time for 28 days. Items can be renewed twice online unless another member has reserved them. Late fees are 50 forints per item per day, capped at 2,000 forints per item. Children under 14 borrow free of charge and may take 4 items.",
+      "claims": [
+        {"id": "p02c1", "text": "Adult members can borrow up to 8 items at once.", "gold": "supported"},
+        {"id": "p02c2", "text": "The standard loan period is 21 days.", "gold": "contradicted"},
+        {"id": "p02c3", "text": "A late fee is capped at 2,000 forints per item.", "gold": "supported"},
+        {"id": "p02c4", "text": "Items can be renewed three times online.", "gold": "contradicted"},
+        {"id": "p02c5", "text": "Members can borrow e-books through the library app.", "gold": "unsupported"}
+      ]
+    },
+    {
+      "id": "p03",
+      "label": "Bird survey",
+      "text": "The Tisza Valley survey recorded 112 bird species between March and June 2022. The most common was the barn swallow, counted 3,400 times. Observers noted that white storks nested on 61 of the 78 surveyed utility poles. The survey was funded by the regional park authority and carried out by 23 volunteers.",
+      "claims": [
+        {"id": "p03c1", "text": "The survey recorded 112 bird species.", "gold": "supported"},
+        {"id": "p03c2", "text": "The barn swallow was the most commonly counted species.", "gold": "supported"},
+        {"id": "p03c3", "text": "White storks nested on 61 of the 78 surveyed poles.", "gold": "supported"},
+        {"id": "p03c4", "text": "The survey was carried out by 40 volunteers.", "gold": "contradicted"},
+        {"id": "p03c5", "text": "The survey found that stork numbers had declined since 2015.", "gold": "unsupported"}
+      ]
+    },
+    {
+      "id": "p04",
+      "label": "Product sheet",
+      "text": "The Vektor X2 e-bike has a 36 V battery with a rated capacity of 540 Wh and a stated range of up to 90 km in eco mode. The motor is rated at 250 W. The frame is aluminium and the bike weighs 22.5 kg without the battery. A two-year warranty covers the motor and battery.",
+      "claims": [
+        {"id": "p04c1", "text": "The X2 has a 540 Wh battery.", "gold": "supported"},
+        {"id": "p04c2", "text": "The X2's motor is rated at 500 W.", "gold": "contradicted"},
+        {"id": "p04c3", "text": "The X2's frame is made of carbon fibre.", "gold": "contradicted"},
+        {"id": "p04c4", "text": "The warranty covers the motor and battery for two years.", "gold": "supported"},
+        {"id": "p04c5", "text": "The X2 includes built-in GPS tracking.", "gold": "unsupported"}
+      ]
+    },
+    {
+      "id": "p05",
+      "label": "Bridge history",
+      "text": "The Chain Bridge in Budapest, designed by William Tierney Clark, opened to traffic in 1849. It was the first permanent bridge across the Danube in the city. The original bridge was destroyed in 1945 and the rebuilt version reopened in 1949, a century after the first.",
+      "claims": [
+        {"id": "p05c1", "text": "The Chain Bridge opened to traffic in 1849.", "gold": "supported"},
+        {"id": "p05c2", "text": "The bridge was designed by William Tierney Clark.", "gold": "supported"},
+        {"id": "p05c3", "text": "It was the first permanent bridge across the Danube in Budapest.", "gold": "supported"},
+        {"id": "p05c4", "text": "The original bridge was destroyed in 1956.", "gold": "contradicted"},
+        {"id": "p05c5", "text": "The bridge is named after Count István Széchenyi.", "gold": "unsupported", "world_true": true}
+      ]
+    },
+    {
+      "id": "p06",
+      "label": "Meeting minutes",
+      "text": "At the board meeting on 14 March, members voted 5 to 2 to approve the new parking regulation. The regulation takes effect on 1 September. Councillor Nagy proposed an amendment exempting residents of Kossuth Street, which was rejected. The next meeting is scheduled for 11 April.",
+      "claims": [
+        {"id": "p06c1", "text": "The board voted 5 to 2 to approve the regulation.", "gold": "supported"},
+        {"id": "p06c2", "text": "The regulation takes effect on 1 October.", "gold": "contradicted"},
+        {"id": "p06c3", "text": "Councillor Nagy's amendment was adopted.", "gold": "contradicted"},
+        {"id": "p06c4", "text": "The next board meeting is on 11 April.", "gold": "supported"},
+        {"id": "p06c5", "text": "The vote was held by secret ballot.", "gold": "unsupported"}
+      ]
+    },
+    {
+      "id": "p07",
+      "label": "Nutrition label",
+      "text": "Each 100 g serving of Mátra oat bars contains 410 kcal, 18 g of fat, 52 g of carbohydrate and 7 g of protein. The bars contain gluten and tree nuts. They are produced in a facility that also handles milk and soy.",
+      "claims": [
+        {"id": "p07c1", "text": "A 100 g serving contains 410 kcal.", "gold": "supported"},
+        {"id": "p07c2", "text": "The bars contain 12 g of protein per 100 g.", "gold": "contradicted"},
+        {"id": "p07c3", "text": "The bars are gluten-free.", "gold": "contradicted"},
+        {"id": "p07c4", "text": "The bars contain tree nuts.", "gold": "supported"},
+        {"id": "p07c5", "text": "The bars are certified vegan.", "gold": "unsupported"}
+      ]
+    },
+    {
+      "id": "p08",
+      "label": "Train timetable",
+      "text": "The 6:42 express from Budapest-Keleti to Vienna Hauptbahnhof takes 2 hours 39 minutes and runs daily. Seat reservations cost 1,500 forints and are compulsory in first class only. Bicycles are carried in a dedicated wagon at no extra charge, subject to space.",
+      "claims": [
+        {"id": "p08c1", "text": "The journey takes 2 hours 39 minutes.", "gold": "supported"},
+        {"id": "p08c2", "text": "Seat reservations are compulsory in all classes.", "gold": "contradicted"},
+        {"id": "p08c3", "text": "Bicycles are carried for an extra fee.", "gold": "contradicted"},
+        {"id": "p08c4", "text": "The train runs every day.", "gold": "supported"},
+        {"id": "p08c5", "text": "The train has a restaurant car.", "gold": "unsupported"}
+      ]
+    },
+    {
+      "id": "p09",
+      "label": "Savings account terms",
+      "text": "The Danubia Savings Account pays 3.2 percent annual interest on balances up to 10 million forints and 1.5 percent on any amount above that. Interest is credited monthly. There is no minimum balance, and withdrawals are free up to four times a month.",
+      "claims": [
+        {"id": "p09c1", "text": "The account pays 3.2 percent on balances up to 10 million forints.", "gold": "supported"},
+        {"id": "p09c2", "text": "Interest is credited once a year.", "gold": "contradicted"},
+        {"id": "p09c3", "text": "A minimum balance of 50,000 forints is required.", "gold": "contradicted"},
+        {"id": "p09c4", "text": "Withdrawals are free up to four times a month.", "gold": "supported"},
+        {"id": "p09c5", "text": "Deposits in the account are covered by the national deposit insurance scheme.", "gold": "unsupported", "world_true": true}
+      ]
+    },
+    {
+      "id": "p10",
+      "label": "Release notes",
+      "text": "Release 4.2 of the Kestrel library drops support for Python 3.8 and adds an asynchronous client. The default timeout was reduced from 30 seconds to 10 seconds. Version 4.2 was published on 3 February. Existing configuration files remain compatible.",
+      "claims": [
+        {"id": "p10c1", "text": "Kestrel 4.2 drops support for Python 3.8.", "gold": "supported"},
+        {"id": "p10c2", "text": "Kestrel 4.2 adds an asynchronous client.", "gold": "supported"},
+        {"id": "p10c3", "text": "The default timeout was increased to 60 seconds.", "gold": "contradicted"},
+        {"id": "p10c4", "text": "Version 4.2 was published in March.", "gold": "contradicted"},
+        {"id": "p10c5", "text": "Kestrel 4.2 adds support for Python 3.13.", "gold": "unsupported"}
+      ]
+    }
+  ]
+}
