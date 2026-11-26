@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14 grid lg:grid-cols-[13rem_minmax(0,1fr)] gap-8 lg:gap-12">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14 grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)] gap-8 lg:gap-12">
       <aside className="lg:sticky lg:top-6 lg:self-start">
         <DocsSidebar />
       </aside>
