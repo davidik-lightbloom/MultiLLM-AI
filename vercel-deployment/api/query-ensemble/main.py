@@ -241,6 +241,9 @@ class QueryResponse(BaseModel):
     token_savings: Optional[Dict[str, float]] = None
     request_id: Optional[str] = None
     confidence_score: Optional[float] = None
+    # Where the models agreed and split, from the merge step: {agreed, disputed,
+    # agreement}. None when there was nothing to compare or the block was unusable.
+    analysis: Optional[Dict[str, Any]] = None
     # Feature 1: which category/providers this prompt was routed to, surfaced
     # so routing can be verified/tuned from the response, not just server logs.
     routing: Optional[Dict[str, Any]] = None
@@ -336,6 +339,7 @@ async def query_ensemble(request: QueryRequest, http_request: Request, response:
         refined_prompt = maybe_refine_prompt(request.prompt)
         sources = source_index.retrieve(refined_prompt, top_k=request.top_k or 6)
         provider_failures: List[Dict[str, str]] = []
+        analysis: Dict[str, Any] = {}
         answer, candidates, token_savings, confidence_score = build_ensemble_answer(
             providers=request_providers,
             history=[],
@@ -345,6 +349,7 @@ async def query_ensemble(request: QueryRequest, http_request: Request, response:
             privacy_redaction=privacy_redaction,
             deep_review=deep_review_effective,
             failures_out=provider_failures,
+            analysis_out=analysis,
             # Drives token_optimizer's context budgets: Fast trims harder than
             # Deep. Passed separately from bot_count even though both derive
             # from mode, because they tune opposite ends of the same cost --
@@ -413,6 +418,7 @@ async def query_ensemble(request: QueryRequest, http_request: Request, response:
             refined_prompt=refined_prompt if refined_prompt != request.prompt else None,
             token_savings=token_savings,
             confidence_score=confidence_score,
+            analysis=analysis or None,
             request_id=request_id,
             routing={"category": classification.category, "confidence": classification.confidence, "mode": mode},
             provider_failures=provider_failures,
@@ -558,6 +564,7 @@ async def query_ensemble_stream(request: QueryRequest, http_request: Request):
                     "refined_prompt": refined_prompt if refined_prompt != request.prompt else None,
                     "token_savings": token_savings,
                     "confidence_score": event.get("confidence_score"),
+                    "analysis": event.get("analysis"),
                     "routing": {**(event.get("routing") or {}), "mode": mode},
                     "provider_failures": event.get("provider_failures", []),
                     "request_id": request_id,

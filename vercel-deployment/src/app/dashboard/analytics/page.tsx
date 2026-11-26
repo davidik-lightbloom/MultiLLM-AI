@@ -86,7 +86,7 @@ export default function AnalyticsPage() {
   const metrics = [
     { title: "Total Queries", value: data.totals.totalQueries.toLocaleString(), icon: Activity, color: "text-blue-600" },
     { title: "Avg Accuracy", value: `${data.totals.avgAccuracy}%`, icon: Target, color: "text-emerald-600" },
-    { title: "CO₂ Saved", value: `${data.totals.totalCarbonSaved}g`, icon: Brain, color: "text-purple-600" },
+    { title: "CO₂ Saved", value: `${data.totals.totalCarbonSaved}g`, icon: Brain, color: "text-ink-600" },
     { title: "Avg Latency", value: `${(data.totals.avgLatencyMs / 1000).toFixed(2)}s`, icon: Clock, color: "text-orange-600" },
   ];
 

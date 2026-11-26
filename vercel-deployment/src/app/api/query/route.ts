@@ -484,6 +484,8 @@ export async function POST(req: NextRequest) {
       query_id: savedQueryId,
       project_id: projectId,
       deep_review_confidence: deepReviewConfidence,
+      // Agreed/disputed points from the merge step, or null.
+      analysis: pythonResult.analysis ?? null,
       // Feature 1: which category/providers this prompt was routed to --
       // same info already logged server-side (ai_client.py's _route_for_query),
       // surfaced here too so it's visible without digging through logs.

@@ -64,7 +64,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-purple-50 to-blue-50 flex items-center justify-center py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-ink-50 to-blue-50 flex items-center justify-center py-12 px-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -73,7 +73,7 @@ export default function LoginPage() {
       >
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2 mb-6">
-            <span className="text-3xl font-bold text-purple-600">MultiLLM</span>
+            <span className="text-3xl font-bold text-ink-600">MultiLLM</span>
           </Link>
           <h1 className="text-3xl font-bold text-slate-900 mb-2">
             {isRegister ? "Create your account" : "Welcome back"}
@@ -106,7 +106,7 @@ export default function LoginPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all"
                     required
                   />
                 </div>
@@ -125,7 +125,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all"
                   required
                 />
               </div>
@@ -143,7 +143,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-12 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+                  className="w-full pl-10 pr-12 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all"
                   required
                 />
                 <button
@@ -156,7 +156,7 @@ export default function LoginPage() {
               </div>
               {!isRegister && (
                 <div className="mt-2 text-right">
-                  <Link href="/forgot-password" className="text-sm text-purple-600 hover:text-purple-700 font-medium">
+                  <Link href="/forgot-password" className="text-sm text-ink-600 hover:text-ink-700 font-medium">
                     Forgot password?
                   </Link>
                 </div>
@@ -166,7 +166,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 px-4 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white rounded-xl font-semibold transition-colors flex items-center justify-center gap-2"
+              className="w-full py-3 px-4 bg-ink-600 hover:bg-ink-700 disabled:bg-slate-300 text-white rounded-xl font-semibold transition-colors flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>
@@ -187,7 +187,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setIsRegister(!isRegister)}
-              className="text-purple-600 hover:text-purple-700 font-medium"
+              className="text-ink-600 hover:text-ink-700 font-medium"
             >
               {isRegister ? "Sign In" : "Sign Up"}
             </button>

@@ -30,8 +30,8 @@ export default function CodeTabs({ samples }: { samples: CodeSample[] }) {
   }
 
   return (
-    <div className="not-prose my-5 rounded-xl overflow-hidden bg-slate-900 ring-1 ring-slate-800">
-      <div className="flex items-center justify-between border-b border-slate-800 pl-2 pr-3">
+    <div className="not-prose my-5 rounded-xl overflow-hidden bg-[#0a0a0a] ring-1 ring-[rgb(255_255_255/0.1)]">
+      <div className="flex items-center justify-between border-b border-[rgb(255_255_255/0.1)] pl-2 pr-3">
         <div role="tablist" className="flex">
           {samples.length > 1 ? (
             samples.map((s, i) => (
@@ -41,26 +41,26 @@ export default function CodeTabs({ samples }: { samples: CodeSample[] }) {
                 aria-selected={i === active}
                 onClick={() => setActive(i)}
                 className={`px-3 py-2.5 text-xs font-medium transition-colors ${
-                  i === active ? "text-white border-b-2 border-purple-400" : "text-slate-400 hover:text-slate-200"
+                  i === active ? "text-[#ededed] border-b-2 border-[#a1a1a1]" : "text-[#a1a1a1] hover:text-[#ededed]"
                 }`}
               >
                 {s.label}
               </button>
             ))
           ) : (
-            <span className="px-3 py-2.5 text-xs font-medium text-slate-400">{current.label}</span>
+            <span className="px-3 py-2.5 text-xs font-medium text-[#a1a1a1]">{current.label}</span>
           )}
         </div>
         <button
           onClick={copy}
           aria-label="Copy code"
-          className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors py-2"
+          className="flex items-center gap-1.5 text-xs text-[#a1a1a1] hover:text-[#ededed] transition-colors py-2"
         >
           {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="overflow-x-auto p-4 text-[13px] leading-relaxed text-slate-100">
+      <pre className="overflow-x-auto p-4 text-[13px] leading-relaxed text-[#ededed]">
         <code>{current.code}</code>
       </pre>
     </div>

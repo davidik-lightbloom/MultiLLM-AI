@@ -43,7 +43,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-purple-50 to-blue-50 flex items-center justify-center py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-ink-50 to-blue-50 flex items-center justify-center py-12 px-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -52,7 +52,7 @@ export default function ResetPasswordPage() {
       >
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2 mb-6">
-            <span className="text-3xl font-bold text-purple-600">MultiLLM</span>
+            <span className="text-3xl font-bold text-ink-600">MultiLLM</span>
           </Link>
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Choose a new password</h1>
           {demoMode && (
@@ -77,7 +77,7 @@ export default function ResetPasswordPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-12 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+                  className="w-full pl-10 pr-12 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all"
                   required
                 />
                 <button
@@ -102,7 +102,7 @@ export default function ResetPasswordPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all"
                   required
                 />
               </div>
@@ -111,7 +111,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 px-4 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white rounded-xl font-semibold transition-colors"
+              className="w-full py-3 px-4 bg-ink-600 hover:bg-ink-700 disabled:bg-slate-300 text-white rounded-xl font-semibold transition-colors"
             >
               {isLoading ? "Updating..." : "Update password"}
             </button>

@@ -117,7 +117,7 @@ export default function BillingPage() {
             >
               <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
                 <h2 className="text-xl font-semibold text-slate-900 mb-6 flex items-center gap-2">
-                  <Crown className="w-5 h-5 text-purple-600" />
+                  <Crown className="w-5 h-5 text-ink-600" />
                   Current Subscription
                 </h2>
 
@@ -164,7 +164,7 @@ export default function BillingPage() {
                 className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 mt-6"
               >
                 <h2 className="text-xl font-semibold text-slate-900 mb-6 flex items-center gap-2">
-                  <Zap className="w-5 h-5 text-purple-600" />
+                  <Zap className="w-5 h-5 text-ink-600" />
                   Usage This Month
                 </h2>
 
@@ -173,7 +173,7 @@ export default function BillingPage() {
                   <p className="text-slate-600 mb-4">{planLimit.toLocaleString()} queries / month</p>
                   <div className="w-full bg-slate-200 rounded-full h-2">
                     <div
-                      className="bg-purple-600 h-2 rounded-full"
+                      className="bg-ink-600 h-2 rounded-full"
                       style={{ width: `${Math.min((credits / planLimit) * 100, 100)}%` }}
                     />
                   </div>
@@ -202,12 +202,12 @@ export default function BillingPage() {
                       transition={{ duration: 0.5, delay: 0.4 }}
                       className={`p-6 rounded-2xl border-2 transition-all relative ${
                         tier.id === currentPlan
-                          ? "border-purple-500 bg-purple-50 shadow-lg"
+                          ? "border-ink-500 bg-ink-50 shadow-lg"
                           : "border-slate-200 hover:border-slate-300"
                       }`}
                     >
                       {tier.id === currentPlan && (
-                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-purple-600 text-white px-3 py-1 rounded-full text-sm font-medium">
+                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-ink-600 text-white px-3 py-1 rounded-full text-sm font-medium">
                           Current Plan
                         </div>
                       )}
@@ -223,7 +223,7 @@ export default function BillingPage() {
                       <ul className="space-y-3 mb-6">
                         {tier.features.map((feature) => (
                           <li key={feature} className="flex items-center gap-2 text-sm text-slate-600">
-                            <span className="w-5 h-5 text-purple-600">✓</span>
+                            <span className="w-5 h-5 text-ink-600">✓</span>
                             {feature}
                           </li>
                         ))}
@@ -239,7 +239,7 @@ export default function BillingPage() {
                       ) : (
                         <button
                           onClick={() => handleUpgrade(tier.id)}
-                          className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold transition-colors"
+                          className="w-full py-3 bg-ink-600 hover:bg-ink-700 text-white rounded-xl font-semibold transition-colors"
                         >
                           {tier.price === 0 ? "Downgrade" : "Contact Sales"}
                         </button>
@@ -252,7 +252,7 @@ export default function BillingPage() {
 
               <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
                 <h2 className="text-xl font-semibold text-slate-900 mb-4 flex items-center gap-2">
-                  <Calendar className="w-5 h-5 text-purple-600" />
+                  <Calendar className="w-5 h-5 text-ink-600" />
                   Invoices & Payment
                 </h2>
                 <p className="text-slate-600 mb-4">

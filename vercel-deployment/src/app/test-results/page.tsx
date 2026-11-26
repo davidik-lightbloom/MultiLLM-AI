@@ -41,7 +41,7 @@ export default function TestResultsPage() {
           <div className="text-sm text-slate-500 mt-1">Unit tests passing</div>
         </div>
         <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-6 text-center">
-          <div className="text-3xl font-bold text-purple-600">0.007</div>
+          <div className="text-3xl font-bold text-ink-600">0.007</div>
           <div className="text-sm text-slate-500 mt-1">Scorer avg. MAE (0–1 scale)</div>
         </div>
         <div className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-6 text-center">
@@ -52,7 +52,7 @@ export default function TestResultsPage() {
 
       <section className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-8 mb-8">
         <div className="flex items-center gap-2 mb-4">
-          <Gauge className="w-5 h-5 text-purple-600" />
+          <Gauge className="w-5 h-5 text-ink-600" />
           <h2 className="text-xl font-bold text-slate-900">Scorer — strong fit</h2>
         </div>
         <p className="text-slate-600 mb-6">
@@ -77,7 +77,7 @@ export default function TestResultsPage() {
 
       <section className="bg-white rounded-2xl shadow-sm ring-1 ring-slate-100 p-8 mb-8">
         <div className="flex items-center gap-2 mb-4">
-          <Sparkles className="w-5 h-5 text-purple-600" />
+          <Sparkles className="w-5 h-5 text-ink-600" />
           <h2 className="text-xl font-bold text-slate-900">Generator — learned style, not fluency</h2>
         </div>
         <p className="text-slate-600 mb-6">

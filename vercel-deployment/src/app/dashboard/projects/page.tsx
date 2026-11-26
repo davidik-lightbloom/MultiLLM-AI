@@ -103,7 +103,7 @@ export default function ClientProjectsPage() {
             <button
               onClick={() => setShowCreateModal(true)}
               disabled={atLimit}
-              className="bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-6 py-3 rounded-xl font-semibold transition-colors flex items-center gap-2"
+              className="bg-ink-600 hover:bg-ink-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-6 py-3 rounded-xl font-semibold transition-colors flex items-center gap-2"
             >
               <Plus className="w-5 h-5" />
               New Client Project
@@ -136,7 +136,7 @@ export default function ClientProjectsPage() {
                 </p>
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors inline-flex items-center gap-2"
+                  className="bg-ink-600 hover:bg-ink-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors inline-flex items-center gap-2"
                 >
                   <Plus className="w-5 h-5" />
                   New Client Project
@@ -147,8 +147,8 @@ export default function ClientProjectsPage() {
                 {projects.map((project) => (
                   <div key={project.id} className="p-6 flex items-center justify-between hover:bg-slate-50">
                     <div className="flex items-center gap-4">
-                      <div className="p-3 rounded-xl bg-purple-100">
-                        <Briefcase className="w-5 h-5 text-purple-600" />
+                      <div className="p-3 rounded-xl bg-ink-100">
+                        <Briefcase className="w-5 h-5 text-ink-600" />
                       </div>
                       <div>
                         <h3 className="font-semibold text-slate-900">{project.name}</h3>
@@ -215,7 +215,7 @@ export default function ClientProjectsPage() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g., Acme Corp, Internal Tools"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all"
                   autoFocus
                 />
               </div>
@@ -232,7 +232,7 @@ export default function ClientProjectsPage() {
                 </button>
                 <button
                   onClick={handleCreate}
-                  className="flex-1 px-4 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold transition-colors"
+                  className="flex-1 px-4 py-3 bg-ink-600 hover:bg-ink-700 text-white rounded-xl font-semibold transition-colors"
                 >
                   Create
                 </button>

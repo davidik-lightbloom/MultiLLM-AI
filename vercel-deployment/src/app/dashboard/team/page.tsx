@@ -165,8 +165,8 @@ export default function TeamPage() {
           ) : !state.isOwner ? (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8">
               <div className="flex items-center gap-3 mb-4">
-                <div className="p-3 rounded-xl bg-purple-100">
-                  <Users className="w-5 h-5 text-purple-600" />
+                <div className="p-3 rounded-xl bg-ink-100">
+                  <Users className="w-5 h-5 text-ink-600" />
                 </div>
                 <div>
                   <h2 className="text-xl font-semibold text-slate-900">
@@ -187,7 +187,7 @@ export default function TeamPage() {
             <>
               <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8 mb-6">
                 <h2 className="text-xl font-semibold text-slate-900 mb-1 flex items-center gap-2">
-                  <Mail className="w-5 h-5 text-purple-600" />
+                  <Mail className="w-5 h-5 text-ink-600" />
                   Invite a team member
                 </h2>
                 <p className="text-sm text-slate-500 mb-4">
@@ -211,7 +211,7 @@ export default function TeamPage() {
                       onChange={(e) => setInviteEmail(e.target.value)}
                       placeholder="teammate@example.com"
                       disabled={atSeatLimit}
-                      className="flex-1 px-4 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all disabled:bg-slate-50"
+                      className="flex-1 px-4 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all disabled:bg-slate-50"
                     />
                     <select
                       value={inviteRole}
@@ -225,7 +225,7 @@ export default function TeamPage() {
                     <button
                       onClick={handleInvite}
                       disabled={inviting || atSeatLimit}
-                      className="bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white px-6 py-3 rounded-xl font-semibold transition-colors"
+                      className="bg-ink-600 hover:bg-ink-700 disabled:bg-slate-300 text-white px-6 py-3 rounded-xl font-semibold transition-colors"
                     >
                       {inviting ? "Sending..." : "Send Invite"}
                     </button>
@@ -263,7 +263,7 @@ export default function TeamPage() {
                 <div className="divide-y divide-slate-100 mt-2">
                   <div className="px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="p-2 bg-purple-100 rounded-lg"><Crown className="w-4 h-4 text-purple-600" /></div>
+                      <div className="p-2 bg-ink-100 rounded-lg"><Crown className="w-4 h-4 text-ink-600" /></div>
                       <div>
                         <p className="font-medium text-slate-900">{user?.profile?.name || user?.email} (you)</p>
                         <p className="text-xs text-slate-500">Owner</p>

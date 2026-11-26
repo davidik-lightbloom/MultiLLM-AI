@@ -151,7 +151,7 @@ export default function SettingsPage() {
                 <button
                   onClick={handleSave}
                   disabled={saveStatus === "saving"}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
+                  className="px-4 py-2 bg-ink-600 hover:bg-ink-700 disabled:bg-slate-300 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
                 >
                   {saveStatus === "saving" ? (
                     <>
@@ -172,7 +172,7 @@ export default function SettingsPage() {
             ) : (
               <button
                 onClick={() => setIsEditing(true)}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
+                className="px-4 py-2 bg-ink-600 hover:bg-ink-700 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
               >
                 <Save className="w-4 h-4" />
                 Edit Settings
@@ -189,7 +189,7 @@ export default function SettingsPage() {
               className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8"
             >
               <h2 className="text-xl font-semibold text-slate-900 mb-6 flex items-center gap-2">
-                <User className="w-5 h-5 text-purple-600" />
+                <User className="w-5 h-5 text-ink-600" />
                 Profile
               </h2>
               <form className="space-y-6">
@@ -203,7 +203,7 @@ export default function SettingsPage() {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     disabled={!isEditing}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all disabled:bg-slate-50 disabled:text-slate-500"
+                    className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all disabled:bg-slate-50 disabled:text-slate-500"
                   />
                 </div>
 
@@ -236,7 +236,7 @@ export default function SettingsPage() {
               className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8"
             >
               <h2 className="text-xl font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                <Zap className="w-5 h-5 text-purple-600" />
+                <Zap className="w-5 h-5 text-ink-600" />
                 AI Behavior
               </h2>
               {teamRole !== "owner" && (
@@ -254,8 +254,8 @@ export default function SettingsPage() {
                 </div>
                 <button
                   onClick={() => handleModeToggle(aiMode !== "deep")}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 ${
-                    aiMode === "deep" ? "bg-purple-600" : "bg-slate-200"
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-ink-500 focus:ring-offset-2 ${
+                    aiMode === "deep" ? "bg-ink-600" : "bg-slate-200"
                   }`}
                 >
                   <span
@@ -277,7 +277,7 @@ export default function SettingsPage() {
                       onClick={() => handleSkillToggle(skill)}
                       className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                         enabledSkills.includes(skill)
-                          ? "bg-purple-100 text-purple-700 border-purple-200"
+                          ? "bg-ink-100 text-ink-700 border-ink-200"
                           : "bg-slate-50 text-slate-600 border-slate-200"
                       }`}
                     >
@@ -296,7 +296,7 @@ export default function SettingsPage() {
               className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8"
             >
               <h2 className="text-xl font-semibold text-slate-900 mb-6 flex items-center gap-2">
-                <Shield className="w-5 h-5 text-purple-600" />
+                <Shield className="w-5 h-5 text-ink-600" />
                 Security
               </h2>
               <div className="mb-6 flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -316,8 +316,8 @@ export default function SettingsPage() {
                   </div>
                   <button
                     onClick={() => setTwoFactorEnabled(!twoFactorEnabled)}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 ${
-                      twoFactorEnabled ? "bg-purple-600" : "bg-slate-200"
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-ink-500 focus:ring-offset-2 ${
+                      twoFactorEnabled ? "bg-ink-600" : "bg-slate-200"
                     }`}
                   >
                     <span
@@ -336,7 +336,7 @@ export default function SettingsPage() {
                       <div className="text-sm text-slate-500">Auto-logout after 15 minutes of inactivity</div>
                     </div>
                   </div>
-                  <span className="text-sm text-purple-600 font-medium">15 min (recommended)</span>
+                  <span className="text-sm text-ink-600 font-medium">15 min (recommended)</span>
                 </div>
 
                 <button

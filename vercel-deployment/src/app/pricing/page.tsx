@@ -24,11 +24,11 @@ export default function PricingPage() {
           <div
             key={tier.id}
             className={`bg-white rounded-2xl shadow-sm p-8 flex flex-col ${
-              tier.highlighted ? "ring-2 ring-purple-600 shadow-lg" : "border border-slate-100"
+              tier.highlighted ? "ring-2 ring-ink-600 shadow-lg" : "border border-slate-100"
             }`}
           >
             {tier.highlighted && (
-              <span className="self-start mb-4 px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-semibold">
+              <span className="self-start mb-4 px-3 py-1 bg-ink-100 text-ink-700 rounded-full text-xs font-semibold">
                 Most popular
               </span>
             )}
@@ -58,7 +58,7 @@ export default function PricingPage() {
                 href={contactMailto(`MultiLLM ${tier.name} plan`)}
                 className={`text-center px-4 py-3 rounded-xl font-semibold transition-colors inline-flex items-center justify-center gap-2 ${
                   tier.highlighted
-                    ? "bg-purple-600 hover:bg-purple-700 text-white"
+                    ? "bg-ink-600 hover:bg-ink-700 text-white"
                     : "bg-slate-100 hover:bg-slate-200 text-slate-900"
                 }`}
               >
@@ -73,7 +73,7 @@ export default function PricingPage() {
 
       <p className="text-center text-sm text-slate-500 mt-6">
         Already have an account?{" "}
-        <Link href="/dashboard/billing" className="text-purple-600 underline">
+        <Link href="/dashboard/billing" className="text-ink-600 underline">
           Manage your subscription
         </Link>{" "}
         from the dashboard.

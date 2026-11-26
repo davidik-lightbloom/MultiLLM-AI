@@ -64,8 +64,8 @@ export default function AcceptTeamInvitePage() {
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-slate-100 p-8 text-center">
-        <div className="w-14 h-14 rounded-2xl bg-purple-100 flex items-center justify-center mx-auto mb-4">
-          <Users className="w-7 h-7 text-purple-600" />
+        <div className="w-14 h-14 rounded-2xl bg-ink-100 flex items-center justify-center mx-auto mb-4">
+          <Users className="w-7 h-7 text-ink-600" />
         </div>
         <h1 className="text-2xl font-bold text-slate-900 mb-2">Team Invite</h1>
 
@@ -81,7 +81,7 @@ export default function AcceptTeamInvitePage() {
               Sign in (or create a free account) with the email this invite was sent to, then come back to this link to join the team.
             </p>
             <div className="flex gap-3 justify-center">
-              <Link href="/login" className="px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold transition-colors">
+              <Link href="/login" className="px-5 py-2.5 bg-ink-600 hover:bg-ink-700 text-white rounded-xl font-semibold transition-colors">
                 Sign in / Sign up
               </Link>
             </div>
@@ -101,7 +101,7 @@ export default function AcceptTeamInvitePage() {
           <div className="flex flex-col items-center gap-3">
             <XCircle className="w-10 h-10 text-red-500" />
             <p className="text-slate-700">{error}</p>
-            <Link href="/dashboard" className="text-purple-600 font-medium underline">Go to dashboard</Link>
+            <Link href="/dashboard" className="text-ink-600 font-medium underline">Go to dashboard</Link>
           </div>
         )}
       </div>

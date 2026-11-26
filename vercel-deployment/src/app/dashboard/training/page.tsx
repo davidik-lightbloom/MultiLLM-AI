@@ -72,7 +72,7 @@ export default function TrainingPage() {
             transition={{ duration: 0.5, delay: 0.2 }}
           >
             <h2 className="text-xl font-semibold text-slate-900 mb-4 flex items-center gap-2">
-              <Database className="w-5 h-5 text-purple-600" />
+              <Database className="w-5 h-5 text-ink-600" />
               Model Registry
             </h2>
             <p className="text-sm text-slate-500 mb-4">
@@ -87,7 +87,7 @@ export default function TrainingPage() {
                       <h3 className="font-semibold text-slate-900">{model.name}</h3>
                       <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-medium">ready</span>
                     </div>
-                    <div className="text-3xl font-bold text-purple-600 mb-1">{formatParams(model.params)}</div>
+                    <div className="text-3xl font-bold text-ink-600 mb-1">{formatParams(model.params)}</div>
                     <div className="text-sm text-slate-500 mb-4">parameters</div>
                     <div className="grid grid-cols-3 gap-2 text-sm">
                       <div>

@@ -16,7 +16,7 @@ export default function Error({
 
   return (
     <div className="flex flex-col items-center justify-center text-center py-24 px-4">
-      <p className="text-sm font-semibold text-purple-600 mb-2">Error</p>
+      <p className="text-sm font-semibold text-ink-600 mb-2">Error</p>
       <h1 className="text-3xl font-bold text-slate-900 mb-3">Something went wrong</h1>
       <p className="text-slate-600 max-w-md mb-8">
         An unexpected error occurred. Try again, or head back to the homepage.
@@ -24,7 +24,7 @@ export default function Error({
       <div className="flex gap-3">
         <button
           onClick={reset}
-          className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors"
+          className="bg-ink-600 hover:bg-ink-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors"
         >
           Try again
         </button>

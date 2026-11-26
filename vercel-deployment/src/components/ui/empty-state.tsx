@@ -25,7 +25,7 @@ export function EmptyState({
       {actionHref && actionLabel && (
         <Link
           href={actionHref}
-          className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors inline-flex items-center gap-2"
+          className="bg-ink-600 hover:bg-ink-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors inline-flex items-center gap-2"
         >
           {actionLabel}
         </Link>

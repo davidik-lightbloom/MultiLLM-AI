@@ -11,7 +11,7 @@ import { TIERS as SUBSCRIPTION_TIERS, formatPrice } from "@/lib/pricing";
 import { EmptyState } from "@/components/ui/empty-state";
 
 const quickActions = [
-  { label: "New Ensemble Query", href: "/", icon: Zap, color: "bg-purple-600 hover:bg-purple-700" },
+  { label: "New Ensemble Query", href: "/", icon: Zap, color: "bg-ink-600 hover:bg-ink-700" },
   { label: "Generate API Key", href: "/dashboard/api-keys", icon: Key, color: "bg-blue-600 hover:bg-blue-700" },
   { label: "Client Projects", href: "/dashboard/projects", icon: Briefcase, color: "bg-emerald-600 hover:bg-emerald-700" },
   { label: "View Analytics", href: "/dashboard/analytics", icon: BarChart2, color: "bg-orange-600 hover:bg-orange-700" },
@@ -48,7 +48,7 @@ export default function DashboardPage() {
   const isNewUser = loaded && totals.totalQueries === 0;
 
   const stats = [
-    { label: "Queries This Month", value: totals.totalQueries.toLocaleString(), icon: Zap, color: "text-purple-600", bg: "bg-purple-100" },
+    { label: "Queries This Month", value: totals.totalQueries.toLocaleString(), icon: Zap, color: "text-ink-600", bg: "bg-ink-100" },
     { label: "Avg Latency", value: `${(totals.avgLatencyMs / 1000).toFixed(2)}s`, icon: Clock, color: "text-blue-600", bg: "bg-blue-100" },
     { label: "CO₂ Saved", value: `${totals.totalCarbonSaved}g`, icon: Shield, color: "text-emerald-600", bg: "bg-emerald-100" },
     { label: "Ensemble Accuracy", value: `${totals.avgAccuracy}%`, icon: BarChart2, color: "text-orange-600", bg: "bg-orange-100" },
@@ -68,17 +68,17 @@ export default function DashboardPage() {
             transition={{ duration: 0.5 }}
             className="mb-8"
           >
-            <div className="bg-gradient-to-r from-purple-600 to-blue-600 rounded-2xl p-8 text-white">
+            <div className="panel-dark rounded-2xl p-8">
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                 <div>
                   <h1 className="text-3xl font-bold mb-2">Welcome back, {user?.user_metadata?.name || user?.profile?.name || "Developer"}</h1>
-                  <p className="text-purple-100 text-lg">
+                  <p className="text-[#a1a1a1] text-lg">
                     Your Multi-LLM ensemble is ready. What will you ask today?
                   </p>
                 </div>
                 <Link
                   href="/"
-                  className="bg-white text-purple-600 hover:bg-purple-50 px-6 py-3 rounded-xl font-semibold transition-colors flex items-center gap-2"
+                  className="bg-white text-ink-600 hover:bg-ink-50 px-6 py-3 rounded-xl font-semibold transition-colors flex items-center gap-2"
                 >
                   <Zap className="w-5 h-5" />
                   Run Ensemble Query
@@ -171,12 +171,12 @@ export default function DashboardPage() {
                   transition={{ duration: 0.5, delay: 0.4 }}
                   className={`relative rounded-2xl p-6 border-2 transition-all ${
                     tier.id === user?.profile?.plan
-                      ? "border-purple-500 bg-purple-50 shadow-lg shadow-purple-100"
+                      ? "border-ink-500 bg-ink-50 shadow-lg shadow-ink-100"
                       : "border-slate-200 hover:border-slate-300"
                   }`}
                 >
                   {tier.id === user?.profile?.plan && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-purple-600 text-white px-3 py-1 rounded-full text-sm font-medium">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-ink-600 text-white px-3 py-1 rounded-full text-sm font-medium">
                       Current Plan
                     </div>
                   )}
@@ -190,7 +190,7 @@ export default function DashboardPage() {
                   <ul className="space-y-3 mb-6">
                     {tier.features.map((feature) => (
                       <li key={feature} className="flex items-center gap-2 text-slate-600">
-                        <span className="w-5 h-5 text-purple-600">✓</span>
+                        <span className="w-5 h-5 text-ink-600">✓</span>
                         {feature}
                       </li>
                     ))}
@@ -200,7 +200,7 @@ export default function DashboardPage() {
                     className={`block text-center w-full py-3 rounded-xl font-semibold transition-colors ${
                       tier.id === user?.profile?.plan
                         ? "bg-slate-200 text-slate-600 cursor-not-allowed pointer-events-none"
-                        : "bg-purple-600 text-white hover:bg-purple-700"
+                        : "bg-ink-600 text-white hover:bg-ink-700"
                     }`}
                   >
                     {tier.id === user?.profile?.plan ? "Current Plan" : tier.price === 0 ? "Manage Plan" : "Upgrade"}

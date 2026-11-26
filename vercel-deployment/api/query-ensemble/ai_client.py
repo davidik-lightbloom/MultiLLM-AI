@@ -25,6 +25,14 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Dict, List, Protocol, Sequence, Set, Tuple
 
+from ensemble_analysis import (
+    ANALYSIS_INSTRUCTIONS,
+    AnalysisSplitter,
+    parse_analysis,
+    redact_analysis,
+    split_analysis,
+)
+
 """
 OPENAI API KEY used from OPENROUTER, and a GEMINI API KEY used from GOOGLE AI STUDIO
 """
@@ -149,11 +157,31 @@ SAVE_HISTORY_DEFAULT = os.environ.get("SAVE_HISTORY", "1").strip() == "1"
 PRIVACY_REDACTION_DEFAULT = os.environ.get("PRIVACY_REDACTION", "1").strip() == "1"
 
 BOT_PERSONAS: List[Tuple[str, str]] = [
-    ("Factual Analyst", "Prioritize precise facts and explicit assumptions."),
-    ("Skeptical Reviewer", "Challenge weak claims and point out uncertainty."),
-    ("Neutral Teacher", "Explain clearly for non-experts with minimal jargon."),
-    ("Risk Auditor", "Look for safety, privacy, and compliance risks."),
-    ("Counter-Bias Bot", "Actively detect one-sided framing and rebalance perspectives."),
+    (
+        "Factual Analyst",
+        "You prioritize precise facts, explicit assumptions, and verifiable statements. "
+        "State what is established and flag anything that is merely plausible.",
+    ),
+    (
+        "Skeptical Reviewer",
+        "You challenge weak claims and point out uncertainty. "
+        "Ask what evidence each claim rests on, and say plainly when a claim is unsupported.",
+    ),
+    (
+        "Neutral Teacher",
+        "You explain clearly for non-experts with minimal jargon. "
+        "Define terms on first use and frame every position as a plain explanation, not a verdict.",
+    ),
+    (
+        "Risk Auditor",
+        "You look for safety, privacy, and compliance risks. "
+        "Surface downsides, edge cases, and what could go wrong before benefits.",
+    ),
+    (
+        "Counter-Bias Bot",
+        "You actively detect one-sided framing and rebalance perspectives. "
+        "Present opposing views in their strongest form and explain where the tradeoff genuinely lies.",
+    ),
 ]
 
 ALLOWED_SOURCE_EXTENSIONS = {
@@ -1763,12 +1791,24 @@ def format_sources_for_user(sources: Sequence[SourceChunk]) -> str:
 
 
 def source_support_score(answer: str, sources: Sequence[SourceChunk]) -> float:
+    """How much of the answer is supported by the retrieved sources.
+
+    A sentence counts as supported when it shares >=18% tokens with any one
+    source, *or* cites a `[S#]` id that exists *and* shares tokens with that
+    specific source. A bare `[S1]` decoration no longer counts unless the
+    numbered source really exists and has topical overlap -- otherwise a
+    candidate that merely appended random citation brackets looked better
+    grounded than it was.
+    """
     if not answer:
         return 0.0
     if not sources:
         return 0.55
 
     source_token_sets = [chunk.tokens for chunk in sources]
+    # Map [S1] -> source index (1-based citation ids map to the source order).
+    cited_source_for_id = {i + 1: source_token_sets[i] for i in range(len(sources))}
+
     sentences = [s.strip() for s in re.split(r"[.!?]\s+", answer) if len(s.strip()) > 25]
     if not sentences:
         return 0.5
@@ -1783,8 +1823,18 @@ def source_support_score(answer: str, sources: Sequence[SourceChunk]) -> float:
             overlap = len(sentence_tokens & token_set) / max(1, len(sentence_tokens))
             if overlap > best_overlap:
                 best_overlap = overlap
-        has_citation = bool(re.search(r"\[S\d+\]", sentence))
-        if best_overlap >= 0.18 or has_citation:
+
+        has_valid_citation = False
+        for match in re.finditer(r"\[S(\d+)\]", sentence):
+            source_idx = int(match.group(1)) - 1
+            target = cited_source_for_id.get(source_idx + 1)
+            if target is not None:
+                overlap = len(sentence_tokens & target) / max(1, len(sentence_tokens))
+                if overlap >= 0.18:
+                    has_valid_citation = True
+                    break
+
+        if best_overlap >= 0.18 or has_valid_citation:
             supported += 1
 
     return supported / max(1, len(sentences))
@@ -1798,24 +1848,31 @@ def bias_score(answer: str) -> float:
         return 0.5
     abs_hits = sum(1 for w in words if w in ABSOLUTE_WORDS)
     citation_hits = len(re.findall(r"\[S\d+\]", answer))
+    # A penalty for absolutist wording ("always", "never", "proves"), partly
+    # offset when citations back claims up. Citation count is only a small
+    # bonus: it rewards grounding, not volume of brackets.
     penalty = 0.07 * abs_hits
-    bonus = min(0.25, 0.03 * citation_hits)
-    return max(0.0, min(1.0, 0.75 - penalty + bonus))
+    bonus = min(0.20, 0.025 * citation_hits)
+    return max(0.0, min(1.0, 0.72 - penalty + bonus))
 
 
 def clarity_score(answer: str) -> float:
     words = answer.split()
     word_count = len(words)
     if word_count < 35:
-        length_score = 0.5
+        length_score = 0.50
     elif word_count <= 280:
-        length_score = 1.0
+        length_score = 1.00
     elif word_count <= 500:
-        length_score = 0.75
+        length_score = 0.70
     else:
-        length_score = 0.55
-    structure_bonus = 1.0 if ("\n-" in answer or "\n1." in answer) else 0.85
-    return max(0.0, min(1.0, 0.7 * length_score + 0.3 * structure_bonus))
+        # Beyond ~500 words an answer is usually repeating itself, not adding
+        # structure -- penalize length again instead of rewarding it.
+        length_score = 0.50
+    structure_bonus = 1.0 if ("\n-" in answer or "\n1." in answer) else 0.60
+    # Structure carries equal weight with length: a short, well-structured
+    # answer outranks a long wall of text.
+    return max(0.0, min(1.0, 0.55 * length_score + 0.45 * structure_bonus))
 
 
 def select_bot_configs(bot_count: int) -> List[Tuple[str, str]]:
@@ -2186,10 +2243,19 @@ def synthesize_answer(
         if sources
         else "- No local sources were used for this answer -- do not invent or keep any [S#] citation.\n"
     )
+    # "Keep only claims with source support" only makes sense when there are
+    # sources. With none it told the judge to hedge every general-knowledge
+    # claim, which is most of what people ask.
+    support_rule = (
+        "- Keep only claims with source support or mark as uncertain.\n"
+        if sources
+        else "- No sources were retrieved: keep claims the candidates share, and mark a claim uncertain only "
+        "where they disagree about it.\n"
+    )
     synthesis_prompt = (
         "You are the final judge. Merge the best parts of candidate answers into one superior response.\n"
         "Rules:\n"
-        "- Keep only claims with source support or mark as uncertain.\n"
+        f"{support_rule}"
         "- Preserve balanced framing to reduce bias.\n"
         f"{citation_rule}"
         "- If candidates conflict, explain the conflict briefly.\n\n"
@@ -2202,23 +2268,42 @@ def synthesize_answer(
             f"{item.text}\n\n"
         )
 
+    # Only ask for an agreement breakdown when there is something to compare
+    # (two or more distinct candidates) and the judge can follow the format.
+    wants_analysis = len(top_candidates) >= 2 and synthesis_provider.name != LOCAL_PROVIDER_NAME
+    if wants_analysis:
+        synthesis_prompt += ANALYSIS_INSTRUCTIONS
+
     synthesis_messages = [
         {"role": "system", "content": "Produce one final, practical, unbiased answer."},
         {"role": "user", "content": synthesis_prompt},
     ]
-    synthesis_gen = GenerationConfig(temperature=0.1, max_tokens=gen_p.max_tokens)
+    synthesis_gen = GenerationConfig(
+        temperature=0.1,
+        # Room for the analysis block, so it isn't what gets cut off.
+        max_tokens=gen_p.max_tokens + 300 if (wants_analysis and gen_p.max_tokens) else gen_p.max_tokens,
+    )
 
     final_answer = ""
+    analysis_raw = ""
     if stream:
         stream_fn = getattr(synthesis_provider, "chat_stream", None)
         if stream_fn is not None:
             try:
                 raw_stream = stream_fn(messages=synthesis_messages, temperature=0.1, gen_p=synthesis_gen)
+                splitter = AnalysisSplitter()
                 for chunk in _iter_stream_with_timeout(raw_stream, JUDGE_TIMEOUT_SECONDS):
                     if not chunk:
                         continue
-                    final_answer += chunk
-                    yield {"event": "token", "text": chunk}
+                    visible = splitter.feed(chunk)
+                    if visible:
+                        final_answer += visible
+                        yield {"event": "token", "text": visible}
+                tail = splitter.finish()
+                if tail:
+                    final_answer += tail
+                    yield {"event": "token", "text": tail}
+                analysis_raw = splitter.raw
             except Exception as exc:
                 if final_answer:
                     # Partial text already reached the caller -- restarting via
@@ -2241,27 +2326,38 @@ def synthesize_answer(
 
         if stream_fn is None and not final_answer:
             try:
-                final_answer = _call_with_timeout(
+                reply = _call_with_timeout(
                     synthesis_provider.chat,
                     JUDGE_TIMEOUT_SECONDS,
                     messages=synthesis_messages,
                     temperature=0.1,
                     gen_p=synthesis_gen,
                 )
+                final_answer, analysis_raw = split_analysis(reply)
             except Exception:
                 final_answer = successful[0].text
-            yield {"event": "token", "text": final_answer}
+            if final_answer.strip():
+                yield {"event": "token", "text": final_answer}
     else:
         try:
-            final_answer = _call_with_timeout(
+            reply = _call_with_timeout(
                 synthesis_provider.chat,
                 JUDGE_TIMEOUT_SECONDS,
                 messages=synthesis_messages,
                 temperature=0.1,
                 gen_p=synthesis_gen,
             )
+            final_answer, analysis_raw = split_analysis(reply)
         except Exception:
             final_answer = successful[0].text
+
+    # A reply that was only the analysis block leaves nothing to show; fall
+    # back to the best candidate rather than return an empty answer.
+    if not final_answer.strip():
+        final_answer = successful[0].text
+        analysis_raw = ""
+        if stream:
+            yield {"event": "token", "text": final_answer}
 
     if detect_sensitive_hits(final_answer):
         final_answer = redact_sensitive(final_answer)
@@ -2269,7 +2365,22 @@ def synthesize_answer(
             yield {"event": "redacted", "text": final_answer}
 
     final_answer = final_answer.strip()
-    yield {"event": "synthesis_done", "answer": final_answer, "synthesis_provider": synthesis_provider}
+
+    analysis = parse_analysis(analysis_raw) if wants_analysis else None
+    if analysis:
+        # Only candidates the judge was actually shown can hold a position, so
+        # a fabricated name can't be attributed a stance.
+        shown = {c.bot_name for c in top_candidates}
+        for dispute in analysis["disputed"]:
+            dispute["positions"] = [p for p in dispute["positions"] if p["bot"] in shown]
+        analysis = redact_analysis(analysis, redact_sensitive)
+
+    yield {
+        "event": "synthesis_done",
+        "answer": final_answer,
+        "synthesis_provider": synthesis_provider,
+        "analysis": analysis,
+    }
 
 
 def build_ensemble_answer(
@@ -2284,6 +2395,7 @@ def build_ensemble_answer(
     failures_out: "List[Dict[str, str]] | None" = None,
     provider_timeout_seconds: "float | None" = None,
     mode: "str | None" = None,
+    analysis_out: "Dict[str, Any] | None" = None,
 ) -> Tuple[str, List[Candidate], Dict[str, float], "float | None"]:
     """`failures_out`, if given a list, gets each failed bot's
     {provider_name, bot_name, reason} appended to it -- an additive,
@@ -2355,6 +2467,8 @@ def build_ensemble_answer(
     assert synthesis_event is not None
     final_answer = synthesis_event["answer"]
     synthesis_provider = synthesis_event["synthesis_provider"]
+    if analysis_out is not None and synthesis_event.get("analysis"):
+        analysis_out.update(synthesis_event["analysis"])
 
     confidence_score: float | None = None
     if deep_review:
@@ -2379,6 +2493,7 @@ def build_ensemble_answer_stream(
     gen_p: "GenerationConfig" = GenerationConfig(),
     deep_review: bool = False,
     mode: "str | None" = None,
+    provider_timeout_seconds: "float | None" = None,
 ):
     """Generator twin of build_ensemble_answer (Feature 2: streaming
     synthesis). Candidate generation/scoring is identical (delegates to the
@@ -2415,8 +2530,17 @@ def build_ensemble_answer_stream(
     routed_providers = routing.providers
     bot_configs = routing.bot_configs
 
+    timeout_seconds = provider_timeout_seconds if provider_timeout_seconds is not None else PROVIDER_TIMEOUT_SECONDS
     candidates, provider_failures = _generate_candidates(
-        routed_providers, history, user_input, source_context, sources, bot_configs, privacy_redaction, gen_p
+        routed_providers,
+        history,
+        user_input,
+        source_context,
+        sources,
+        bot_configs,
+        privacy_redaction,
+        gen_p,
+        timeout_seconds,
     )
 
     yield {"event": "status", "stage": "scoring_candidates"}
@@ -2437,6 +2561,7 @@ def build_ensemble_answer_stream(
     yield {"event": "status", "stage": "synthesizing"}
 
     final_answer = ""
+    analysis = None
     synthesis_provider = routed_providers[0]
     for event in synthesize_answer(
         successful, routed_providers, user_input, privacy_redaction, gen_p, sources, stream=True
@@ -2444,6 +2569,7 @@ def build_ensemble_answer_stream(
         if event["event"] == "synthesis_done":
             final_answer = event["answer"]
             synthesis_provider = event["synthesis_provider"]
+            analysis = event.get("analysis")
         else:
             yield event
 
@@ -2464,6 +2590,7 @@ def build_ensemble_answer_stream(
         "candidates": successful,
         "token_savings": token_savings,
         "confidence_score": confidence_score,
+        "analysis": analysis,
         "routing": {"category": routing.category, "confidence": routing.confidence, "routed": routing.routed},
         "provider_failures": provider_failures,
     }

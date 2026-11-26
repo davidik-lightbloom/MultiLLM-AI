@@ -109,7 +109,7 @@ export default function ApiKeysPage() {
   const getTierBadge = (tier: string) => {
     const styles = {
       free: "bg-slate-100 text-slate-700",
-      pro: "bg-purple-100 text-purple-700",
+      pro: "bg-ink-100 text-ink-700",
       enterprise: "bg-emerald-100 text-emerald-700",
     };
     return <span className={`px-2 py-1 rounded-full text-xs font-medium ${styles[tier as keyof typeof styles]}`}>{tier}</span>;
@@ -135,7 +135,7 @@ export default function ApiKeysPage() {
             </div>
             <button
               onClick={() => setShowCreateModal(true)}
-              className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors flex items-center gap-2"
+              className="bg-ink-600 hover:bg-ink-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors flex items-center gap-2"
             >
               <Key className="w-5 h-5" />
               Generate New Key
@@ -147,10 +147,10 @@ export default function ApiKeysPage() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mb-8 p-6 bg-purple-50 border-2 border-purple-200 rounded-2xl"
+              className="mb-8 p-6 bg-ink-50 border-2 border-ink-200 rounded-2xl"
             >
               <h3 className="font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                <AlertCircle className="w-5 h-5 text-purple-600" />
+                <AlertCircle className="w-5 h-5 text-ink-600" />
                 Copy this key now - it won&apos;t be shown again
               </h3>
               <div className="flex items-center gap-2">
@@ -159,7 +159,7 @@ export default function ApiKeysPage() {
                 </code>
                 <button
                   onClick={() => copyToClipboard(revealedKey)}
-                  className="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm rounded-lg transition-colors flex items-center gap-1"
+                  className="px-3 py-2 bg-ink-600 hover:bg-ink-700 text-white text-sm rounded-lg transition-colors flex items-center gap-1"
                 >
                   {copied ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   {copied ? "Copied" : "Copy"}
@@ -190,7 +190,7 @@ export default function ApiKeysPage() {
                 <p className="text-slate-500 mb-6">Create your first API key to start integrating MultiLLM into your applications</p>
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors inline-flex items-center gap-2"
+                  className="bg-ink-600 hover:bg-ink-700 text-white px-6 py-3 rounded-xl font-semibold transition-colors inline-flex items-center gap-2"
                 >
                   <Key className="w-5 h-5" />
                   Generate API Key
@@ -207,8 +207,8 @@ export default function ApiKeysPage() {
                     className="p-6 hover:bg-slate-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
                   >
                     <div className="flex items-center gap-4 flex-1 min-w-0">
-                      <div className={`p-3 rounded-xl ${key.tier === "enterprise" ? "bg-emerald-100" : key.tier === "pro" ? "bg-purple-100" : "bg-slate-100"}`}>
-                        <Key className={`w-6 h-6 ${key.tier === "enterprise" ? "text-emerald-600" : key.tier === "pro" ? "text-purple-600" : "text-slate-600"}`} />
+                      <div className={`p-3 rounded-xl ${key.tier === "enterprise" ? "bg-emerald-100" : key.tier === "pro" ? "bg-ink-100" : "bg-slate-100"}`}>
+                        <Key className={`w-6 h-6 ${key.tier === "enterprise" ? "text-emerald-600" : key.tier === "pro" ? "text-ink-600" : "text-slate-600"}`} />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-3">
@@ -255,7 +255,7 @@ export default function ApiKeysPage() {
             className="mt-8 p-6 bg-slate-50 rounded-2xl"
           >
             <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
-              <Shield className="w-5 h-5 text-purple-600" />
+              <Shield className="w-5 h-5 text-ink-600" />
               Using Your Key
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-slate-600">
@@ -311,7 +311,7 @@ Content-Type: application/json
                     value={newKeyName}
                     onChange={(e) => setNewKeyName(e.target.value)}
                     placeholder="e.g., Production API, Mobile App, CI/CD"
-                    className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all"
+                    className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-ink-500 focus:ring-2 focus:ring-ink-200 transition-all"
                   />
                 </div>
 
@@ -324,7 +324,7 @@ Content-Type: application/json
                         onClick={() => setNewKeyTier(tier as "free" | "pro" | "enterprise")}
                         className={`p-3 rounded-xl text-center text-sm font-medium border-2 transition-colors ${
                           newKeyTier === tier
-                            ? "border-purple-500 bg-purple-50 text-purple-700"
+                            ? "border-ink-500 bg-ink-50 text-ink-700"
                             : "border-slate-200 hover:border-slate-300 text-slate-600"
                         }`}
                         disabled={user?.profile?.plan === "free" && tier !== "free"}
@@ -351,7 +351,7 @@ Content-Type: application/json
                 </button>
                 <button
                   onClick={handleCreateKey}
-                  className="flex-1 px-4 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold transition-colors"
+                  className="flex-1 px-4 py-3 bg-ink-600 hover:bg-ink-700 text-white rounded-xl font-semibold transition-colors"
                 >
                   Generate Key
                 </button>
