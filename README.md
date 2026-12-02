@@ -100,6 +100,18 @@ Copy `vercel-deployment/.env.example` to `.env.local` and set
 Without them, the app runs in **demo mode** (localStorage-backed auth) so
 everything is still testable.
 
+**BYOK (bring-your-own-key) is mandatory on the hosted SaaS.** The
+`OPENAI_API_KEYS`/`GEMINI_API_KEY`/`MISTRAL_API_KEY`/`GROQ_API_KEY` env vars
+from step 3 are a convenience for the standalone `ai_client.py` CLI only (a
+single operator running against their own exported keys) -- the hosted
+Next.js app never reads them, and never calls a remote provider with any key
+of its own on a user's behalf. Each signed-in user connects their own
+provider key(s) from the dashboard's **Provider Keys** page; a query fails
+with a clear "connect a provider key" error until at least one is
+connected, unless it's a Local-only query (the trained local model, Feature
+4, needs no key at all). See `vercel-deployment/api/query-ensemble/main.py`'s
+`_resolve_request_providers` for the actual enforcement point.
+
 ## How the ensemble works
 
 1. **Parallel bots** — N personas (Factual Analyst, Skeptical Reviewer, Neutral

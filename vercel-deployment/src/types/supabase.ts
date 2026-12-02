@@ -54,7 +54,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          provider: 'openai' | 'gemini' | 'mistral' | 'openrouter';
+          provider: 'openai' | 'gemini' | 'mistral' | 'groq' | 'openrouter';
           name: string;
           encrypted_key: string;
           is_active: boolean;
@@ -66,7 +66,7 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
-          provider: 'openai' | 'gemini' | 'mistral' | 'openrouter';
+          provider: 'openai' | 'gemini' | 'mistral' | 'groq' | 'openrouter';
           name: string;
           encrypted_key: string;
           is_active?: boolean;
@@ -78,7 +78,7 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
-          provider?: 'openai' | 'gemini' | 'mistral' | 'openrouter';
+          provider?: 'openai' | 'gemini' | 'mistral' | 'groq' | 'openrouter';
           name?: string;
           encrypted_key?: string;
           is_active?: boolean;

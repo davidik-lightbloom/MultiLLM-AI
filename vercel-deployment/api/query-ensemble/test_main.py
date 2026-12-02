@@ -31,6 +31,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 os.environ.setdefault("INTERNAL_API_SECRET", "test-secret")
 
 _VENDORED_DIR = str(Path(__file__).resolve().parent)
@@ -51,6 +53,34 @@ finally:
 from fastapi.testclient import TestClient
 
 AUTH_HEADERS = {"x-internal-secret": os.environ["INTERNAL_API_SECRET"]}
+
+# BYOK is mandatory on this service (see main.py's _resolve_request_providers
+# and build_provider_stack's allow_platform_keys): every non-local_only
+# request must carry its own provider_keys, so every test below that
+# exercises the remote-provider path needs to supply some.
+FAKE_PROVIDER_KEYS = {"openai": ["sk-test-fake-key"]}
+
+
+def _install_fake_provider_stack(monkeypatch):
+    """Stand in for build_provider_stack on the remote-provider path only --
+    tests that cover local_only=True still go through the real function and
+    the real (trained, vendored-under-models/) local model, unaffected by
+    this patch."""
+    fake_provider = type(
+        "FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1}
+    )()
+    real_build_provider_stack = main.build_provider_stack
+
+    def fake(*, user_keys=None, local_only=False, allow_platform_keys=True):
+        if local_only:
+            return real_build_provider_stack(user_keys=user_keys, local_only=True)
+        # Regression guard: the hosted service must never ask for the
+        # platform's own env-configured keys -- BYOK only.
+        assert allow_platform_keys is False
+        assert user_keys == FAKE_PROVIDER_KEYS
+        return [fake_provider]
+
+    monkeypatch.setattr(main, "build_provider_stack", fake)
 
 
 def test_local_transformer_provider_default_token_budget_fits_timeout():
@@ -77,6 +107,47 @@ def test_resolve_request_providers_uses_local_model_when_available():
     providers = main._resolve_request_providers(request)
     assert len(providers) == 1
     assert providers[0].name == "Local TinyGPT (from scratch)"
+
+
+def test_resolve_request_providers_requires_byo_keys_outside_local_only():
+    """BYOK is mandatory: a non-local_only request with no provider_keys at
+    all must be refused before any provider is ever built, not silently
+    served from some platform-wide pool (there is none any more)."""
+    request = main.QueryRequest(prompt="hello")
+    with pytest.raises(main.HTTPException) as exc_info:
+        main._resolve_request_providers(request)
+    assert exc_info.value.status_code == 402
+
+
+def test_resolve_request_providers_never_allows_platform_keys_for_byo_requests(monkeypatch):
+    """Regression guard for the core BYOK invariant: even when the caller did
+    supply provider_keys, the resolved stack must come from build_provider_stack
+    with allow_platform_keys=False -- never tiered in behind the platform's
+    own env-configured keys."""
+    captured = {}
+
+    def fake_build_provider_stack(*, user_keys=None, local_only=False, allow_platform_keys=True):
+        captured["user_keys"] = user_keys
+        captured["allow_platform_keys"] = allow_platform_keys
+        return [type("FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1})()]
+
+    monkeypatch.setattr(main, "build_provider_stack", fake_build_provider_stack)
+
+    request = main.QueryRequest(prompt="hello", provider_keys=FAKE_PROVIDER_KEYS)
+    providers = main._resolve_request_providers(request)
+
+    assert len(providers) == 1
+    assert captured["user_keys"] == FAKE_PROVIDER_KEYS
+    assert captured["allow_platform_keys"] is False
+
+
+def test_query_endpoint_requires_byo_keys_outside_local_only():
+    client = TestClient(main.app)
+
+    resp = client.post("/api/query", json={"prompt": "hello"}, headers=AUTH_HEADERS)
+
+    assert resp.status_code == 402
+    assert "key" in resp.json()["detail"].lower()
 
 
 def test_query_endpoint_caps_bot_count_for_local_only(monkeypatch):
@@ -109,16 +180,12 @@ def test_query_endpoint_does_not_cap_bot_count_for_remote_providers(monkeypatch)
         return "answer", [], {}, None
 
     monkeypatch.setattr(main, "build_ensemble_answer", fake_build_ensemble_answer)
-    monkeypatch.setattr(
-        main,
-        "providers",
-        [type("FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1})()],
-    )
+    _install_fake_provider_stack(monkeypatch)
     client = TestClient(main.app)
 
     resp = client.post(
         "/api/query",
-        json={"prompt": "hello", "bot_count": 5},
+        json={"prompt": "hello", "bot_count": 5, "provider_keys": FAKE_PROVIDER_KEYS},
         headers=AUTH_HEADERS,
     )
 
@@ -137,16 +204,12 @@ def test_query_endpoint_raises_bot_count_for_deep_mode(monkeypatch):
         return "answer", [], {}, None
 
     monkeypatch.setattr(main, "build_ensemble_answer", fake_build_ensemble_answer)
-    monkeypatch.setattr(
-        main,
-        "providers",
-        [type("FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1})()],
-    )
+    _install_fake_provider_stack(monkeypatch)
     client = TestClient(main.app)
 
     resp = client.post(
         "/api/query",
-        json={"prompt": "hello", "mode": "deep"},
+        json={"prompt": "hello", "mode": "deep", "provider_keys": FAKE_PROVIDER_KEYS},
         headers=AUTH_HEADERS,
     )
 
@@ -162,16 +225,12 @@ def test_query_endpoint_deep_mode_does_not_override_explicit_bot_count(monkeypat
         return "answer", [], {}, None
 
     monkeypatch.setattr(main, "build_ensemble_answer", fake_build_ensemble_answer)
-    monkeypatch.setattr(
-        main,
-        "providers",
-        [type("FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1})()],
-    )
+    _install_fake_provider_stack(monkeypatch)
     client = TestClient(main.app)
 
     resp = client.post(
         "/api/query",
-        json={"prompt": "hello", "mode": "deep", "bot_count": 3},
+        json={"prompt": "hello", "mode": "deep", "bot_count": 3, "provider_keys": FAKE_PROVIDER_KEYS},
         headers=AUTH_HEADERS,
     )
 
@@ -193,16 +252,12 @@ def test_query_endpoint_fast_mode_is_default_and_unaffected(monkeypatch):
         return "answer", [], {}, None
 
     monkeypatch.setattr(main, "build_ensemble_answer", fake_build_ensemble_answer)
-    monkeypatch.setattr(
-        main,
-        "providers",
-        [type("FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1})()],
-    )
+    _install_fake_provider_stack(monkeypatch)
     client = TestClient(main.app)
 
     resp = client.post(
         "/api/query",
-        json={"prompt": "hello", "bot_count": 5},
+        json={"prompt": "hello", "bot_count": 5, "provider_keys": FAKE_PROVIDER_KEYS},
         headers=AUTH_HEADERS,
     )
 
@@ -230,16 +285,12 @@ def test_query_endpoint_deep_mode_alone_does_not_grant_deep_review(monkeypatch):
         return "answer", [], {}, None
 
     monkeypatch.setattr(main, "build_ensemble_answer", fake_build_ensemble_answer)
-    monkeypatch.setattr(
-        main,
-        "providers",
-        [type("FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1})()],
-    )
+    _install_fake_provider_stack(monkeypatch)
     client = TestClient(main.app)
 
     resp = client.post(
         "/api/query",
-        json={"prompt": "hello", "mode": "deep"},
+        json={"prompt": "hello", "mode": "deep", "provider_keys": FAKE_PROVIDER_KEYS},
         headers=AUTH_HEADERS,
     )
 
@@ -261,16 +312,12 @@ def test_query_endpoint_deep_mode_with_explicit_deep_review_still_works(monkeypa
         return "answer", [], {}, None
 
     monkeypatch.setattr(main, "build_ensemble_answer", fake_build_ensemble_answer)
-    monkeypatch.setattr(
-        main,
-        "providers",
-        [type("FakeProvider", (), {"name": "Fake", "model": "fake-model", "size": lambda self: 1})()],
-    )
+    _install_fake_provider_stack(monkeypatch)
     client = TestClient(main.app)
 
     resp = client.post(
         "/api/query",
-        json={"prompt": "hello", "mode": "deep", "deep_review": True},
+        json={"prompt": "hello", "mode": "deep", "deep_review": True, "provider_keys": FAKE_PROVIDER_KEYS},
         headers=AUTH_HEADERS,
     )
 

@@ -99,6 +99,20 @@ export async function getApiKey(userId: string, provider: string): Promise<ApiKe
   return data;
 }
 
+// Ownership-check lookup by id, same pattern as getPlatformApiKeyById below --
+// used by the DELETE route to confirm a BYO provider key belongs to the
+// caller's own tenant before deleting it (a client-supplied id is never
+// trusted on its own, same rule as everywhere else in this file).
+export async function getApiKeyById(id: string): Promise<ApiKey | null> {
+  const { data, error } = await supabaseServer
+    .from('api_keys')
+    .select('*')
+    .eq('id', id)
+    .single();
+  if (error) return null;
+  return data;
+}
+
 export async function createApiKey(
   userId: string,
   provider: string,
@@ -264,17 +278,6 @@ export async function createQuery(query: Database['public']['Tables']['queries']
     .select()
     .single();
   if (error) return null;
-  return data;
-}
-
-// Today's total estimated provider spend across every account combined
-// (UTC day boundary) -- backs the global daily spend cap check in
-// src/app/api/query/route.ts. Computed in Postgres (get_today_provider_spend_usd,
-// see supabase/schema.sql) rather than summed client-side, so this stays one
-// cheap round trip regardless of how many queries ran today.
-export async function getTodayProviderSpendUsd(): Promise<number> {
-  const { data, error } = await supabaseServer.rpc('get_today_provider_spend_usd');
-  if (error || typeof data !== 'number') return 0;
   return data;
 }
 

@@ -3,11 +3,9 @@ import { createServerSupabaseClient } from "@/lib/supabase/client";
 import { MultiLLM } from "@/lib/multi-llm";
 import {
   getProfile,
-  consumeCredits,
   getApiKeys,
   getClientProject,
   incrementApiKeyUsage,
-  getTodayProviderSpendUsd,
   recordQueryError,
 } from "@/lib/supabase/services";
 import { authenticateApiKey } from "@/lib/apiKeyAuth";
@@ -16,9 +14,7 @@ import { getTeamContext } from "@/lib/supabase/team";
 import { checkRateLimit, getClientIp, type Tier } from "@/lib/rateLimiter";
 import { decryptApiKey } from "@/lib/encryption";
 import { isDemoMode } from "@/lib/demoMode";
-import { evaluateSpendCap, getDailySpendCapUsd } from "@/lib/spendCap";
 import { estimateQueryCostUsd } from "@/lib/providerCost";
-import { maybeSendLowCreditsEmail } from "@/lib/lifecycleEmails";
 
 /**
  * Loads the user's own BYO provider keys (if any), decrypted server-side
@@ -238,69 +234,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Atomic check-and-decrement: closes a real race in the old flow (a
-  // separate read-then-write decrementCredits() call after the fact) where
-  // two concurrent requests could both pass a stale "credits > 0" read and
-  // both decrement, going negative. Doing this up front -- rather than only
-  // after a successful ensemble call -- means a request that fails
-  // downstream (e.g. the 503 below) still spends the credit; that's a
-  // deliberate trade-off for closing the race, not an oversight.
-  if (userId && profile) {
-    const consumption = await consumeCredits(userId, 1, profile);
-    if (!consumption.success) {
-      return NextResponse.json(
-        { error: "Out of credits. Upgrade your plan to continue." },
-        { status: 402 }
-      );
-    }
-    // Fire-and-forget: a lifecycle email should never block or fail the
-    // query itself. No-ops unless this just dropped below 10% of the plan's
-    // allowance, and is deduped per credit period (see tryClaimLifecycleEmail).
-    maybeSendLowCreditsEmail(profile, consumption.remainingCredits).catch((err) =>
-      console.warn("Low-credits email failed:", err)
+  // BYOK is mandatory: MultiLLM never calls a remote provider with its own
+  // pooled/platform key on a user's behalf any more (see ai_client.py's
+  // build_provider_stack(allow_platform_keys=...) and main.py's
+  // _resolve_request_providers, which is the actual enforcement point --
+  // this is the earlier, friendlier one). There is therefore no credits or
+  // daily-provider-spend-cap check here either: the platform itself never
+  // spends anything on a remote provider call, so there is nothing of the
+  // platform's left to meter or cap. Skipped entirely for local-only mode --
+  // nothing would use a provider key, so there's no reason to decrypt one
+  // or to require one.
+  const userProviderKeys = !localOnly && userId ? await loadUserProviderKeys(userId) : null;
+  if (!localOnly && !userProviderKeys) {
+    const message = userId
+      ? "Add your own provider API key (OpenAI, Gemini, Mistral, Groq, or OpenRouter) in Settings -> Provider Keys to run a query. MultiLLM is bring-your-own-key."
+      : "MultiLLM is bring-your-own-key: sign up and add your own provider API key to run a query, or try Local-only mode, which needs no key at all.";
+    return NextResponse.json(
+      { error: message, code: "NO_PROVIDER_KEYS", request_id: requestId },
+      { status: 402, headers: { "x-request-id": requestId } }
     );
   }
-
-  // Global daily spend cap: once today's estimated provider cost (across
-  // every account combined) reaches the cap, stop calling paid providers
-  // entirely rather than let individual accounts keep spending past it.
-  // Checked after credits (a capped-out request still cost the user a
-  // credit, same trade-off as the downstream-failure case above) but before
-  // any provider is actually called. Doesn't apply to local-only mode at
-  // all -- it makes zero paid-provider calls, so it can't contribute to (or
-  // be blocked by) a cap that exists purely to bound paid-provider spend.
-  const dailySpendCapUsd = getDailySpendCapUsd();
-  if (!localOnly && dailySpendCapUsd !== null) {
-    const todaySpendUsd = await getTodayProviderSpendUsd();
-    const spendCap = evaluateSpendCap(todaySpendUsd, dailySpendCapUsd);
-    if (spendCap.warn && !spendCap.blocked) {
-      console.warn(
-        `ALERT: daily provider spend at $${todaySpendUsd.toFixed(2)} of $${dailySpendCapUsd.toFixed(2)} cap (>=80%).`
-      );
-    }
-    if (spendCap.blocked) {
-      console.warn(
-        `Daily provider spend cap reached ($${todaySpendUsd.toFixed(2)} of $${dailySpendCapUsd.toFixed(2)}) -- refusing to call paid providers.`
-      );
-      return NextResponse.json(
-        {
-          error: "MultiLLM is temporarily limited due to high demand. Please try again later.",
-          code: "SPEND_CAP_REACHED",
-          request_id: requestId,
-        },
-        { status: 503, headers: { "Retry-After": "300", "x-request-id": requestId } }
-      );
-    }
-  }
-
-  // BYO provider keys: if the user has connected their own (encrypted at
-  // rest, decrypted only here, server-side, for this one request), run
-  // their query against those instead of the platform's keys, falling back
-  // to the platform's per-provider when they haven't connected one. Skipped
-  // entirely for local-only mode -- nothing would use them, so there's no
-  // reason to decrypt a user's keys on a request that won't call any
-  // remote provider.
-  const userProviderKeys = !localOnly && userId ? await loadUserProviderKeys(userId) : null;
   if (userProviderKeys) {
     options = { ...options, provider_keys: userProviderKeys };
   }
@@ -535,7 +488,10 @@ async function handleStreamingQuery(params: {
 }
 
 export async function GET() {
-  // Try Python ensemble health check
+  // Try Python ensemble health check. BYOK mandatory means there's no fixed
+  // platform provider list to report any more (see main.py's /api/health) --
+  // "models" here just reflects local-only availability, since that's the
+  // one thing that doesn't depend on which keys a given caller brings.
   try {
     const response = await fetch(`${PYTHON_ENSEMBLE_URL}/api/health`, {
       signal: AbortSignal.timeout(5000),
@@ -543,7 +499,7 @@ export async function GET() {
     if (response.ok) {
       const health = await response.json();
       return NextResponse.json({
-        models: health.provider_status?.split("\n").filter(Boolean).map((l: string) => l.trim()) || [],
+        models: health.local_model_available ? ["Local TinyGPT (from scratch)"] : [],
         _source: "python-ensemble",
         _health: health,
       });

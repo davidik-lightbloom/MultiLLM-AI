@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   authenticateApiKey: vi.fn(),
   getProfile: vi.fn(),
-  consumeCredits: vi.fn(),
   getApiKeys: vi.fn(),
   getClientProject: vi.fn(),
   incrementApiKeyUsage: vi.fn(),
@@ -14,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   decryptApiKey: vi.fn(),
   isDemoMode: vi.fn(),
   insertQuery: vi.fn(),
-  getTodayProviderSpendUsd: vi.fn(),
   recordQueryError: vi.fn(),
   getTeamContext: vi.fn(),
 }));
@@ -27,11 +25,9 @@ vi.mock("@/lib/apiKeyAuth", () => ({
 }));
 vi.mock("@/lib/supabase/services", () => ({
   getProfile: mocks.getProfile,
-  consumeCredits: mocks.consumeCredits,
   getApiKeys: mocks.getApiKeys,
   getClientProject: mocks.getClientProject,
   incrementApiKeyUsage: mocks.incrementApiKeyUsage,
-  getTodayProviderSpendUsd: mocks.getTodayProviderSpendUsd,
   recordQueryError: mocks.recordQueryError,
 }));
 vi.mock("@/lib/supabase/client", () => ({
@@ -85,15 +81,17 @@ describe("POST /api/query", () => {
     mocks.authenticateApiKey.mockResolvedValue(null);
     mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
     mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE });
-    mocks.getApiKeys.mockResolvedValue([]);
+    // BYOK is mandatory outside local_only mode -- every test below is a
+    // logged-in user who has already connected a provider key, unless it
+    // explicitly overrides this to exercise the "no keys yet" 402 path.
+    mocks.getApiKeys.mockResolvedValue([{ id: "key-1", provider: "openai", encrypted_key: "enc-openai-key" }]);
+    mocks.decryptApiKey.mockImplementation(async (enc: string) => enc.replace(/^enc-/, "plain-"));
     mocks.getClientProject.mockResolvedValue(null);
-    mocks.consumeCredits.mockResolvedValue({ success: true, remainingCredits: 99 });
     mocks.getClientIp.mockReturnValue("127.0.0.1");
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
     mocks.isDemoMode.mockReturnValue(false);
     mocks.insertQuery.mockResolvedValue({ data: null, error: null });
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
-    mocks.getTodayProviderSpendUsd.mockResolvedValue(0);
     mocks.recordQueryError.mockResolvedValue(undefined);
   });
 
@@ -144,15 +142,33 @@ describe("POST /api/query", () => {
     expect(json.error).toMatch(/expired/i);
   });
 
-  it("rejects a request when consumeCredits reports insufficient credits, without calling the ensemble", async () => {
-    mocks.consumeCredits.mockResolvedValue({ success: false });
+  it("rejects a request from a user with no provider keys connected, without calling the ensemble (BYOK is mandatory)", async () => {
+    mocks.getApiKeys.mockResolvedValue([]);
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
     const res = await POST(postRequest({ prompt: "hello" }));
+    const json = await res.json();
 
     expect(res.status).toBe(402);
+    expect(json.code).toBe("NO_PROVIDER_KEYS");
+    expect(json.error).toMatch(/provider api key/i);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("still allows local_only queries for a user with no provider keys connected", async () => {
+    mocks.getApiKeys.mockResolvedValue([]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ answer: "Local answer.", candidates: [], sources: [], metrics: {} }),
+      })
+    );
+
+    const res = await POST(postRequest({ prompt: "hello", local_only: true }));
+
+    expect(res.status).toBe(200);
   });
 
   it("returns 429 with a Retry-After header when rate limited", async () => {
@@ -165,32 +181,41 @@ describe("POST /api/query", () => {
     expect(res.headers.get("Retry-After")).toBe("42");
   });
 
-  it("treats demo-mode requests as pro-tier (rate limit + Deep Review), scoped per-IP", async () => {
+  it("rate-limits demo-mode requests as pro-tier scoped per-IP, but still requires a provider key -- BYOK is mandatory even in demo mode", async () => {
     mocks.isDemoMode.mockReturnValue(true);
     mocks.getAuthenticatedUserId.mockResolvedValue(null);
     mocks.getClientIp.mockReturnValue("198.51.100.7");
-    const fetchSpy = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        answer: "The answer.",
-        candidates: [{ provider_name: "openai", model: "gpt-4o-mini" }],
-        sources: [],
-        metrics: { top_score: 0.9, latency_ms: 1200 },
-        providers_used: ["openai"],
-      }),
-    });
+    const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
     const res = await POST(postRequest({ prompt: "hello", deep_review: true }));
+    const json = await res.json();
 
-    expect(res.status).toBe(200);
     expect(mocks.checkRateLimit).toHaveBeenCalledWith(
       expect.objectContaining({ tier: "pro", identityKey: "demo:198.51.100.7" })
     );
+    // No real session -- there's nowhere a BYO key could have come from, so
+    // an anonymous/demo caller can't run a remote-provider query at all.
+    expect(res.status).toBe(402);
+    expect(json.code).toBe("NO_PROVIDER_KEYS");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("still allows a demo-mode local_only request, with Deep Review eligibility forwarded for its pro-tier treatment", async () => {
+    mocks.isDemoMode.mockReturnValue(true);
+    mocks.getAuthenticatedUserId.mockResolvedValue(null);
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ answer: "Local answer.", candidates: [], sources: [], metrics: {} }),
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const res = await POST(postRequest({ prompt: "hello", local_only: true, deep_review: true }));
+
+    expect(res.status).toBe(200);
     const sentBody = JSON.parse(fetchSpy.mock.calls[0][1].body);
+    expect(sentBody.local_only).toBe(true);
     expect(sentBody.deep_review).toBe(true);
-    // No real session -- credits are never touched in demo mode.
-    expect(mocks.consumeCredits).not.toHaveBeenCalled();
   });
 
   it("suggests signing up when the anonymous global daily cap is hit", async () => {
@@ -205,20 +230,18 @@ describe("POST /api/query", () => {
     expect(json.error).toMatch(/sign up/i);
   });
 
-  it("returns a real answer and consumes a credit on a successful ensemble response", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          answer: "The answer.",
-          candidates: [{ provider_name: "openai", model: "gpt-4o-mini" }],
-          sources: [],
-          metrics: { top_score: 0.9, latency_ms: 1200 },
-          providers_used: ["openai"],
-        }),
+  it("returns a real answer on a successful ensemble response, forwarding the user's own decrypted provider key", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        answer: "The answer.",
+        candidates: [{ provider_name: "openai", model: "gpt-4o-mini" }],
+        sources: [],
+        metrics: { top_score: 0.9, latency_ms: 1200 },
+        providers_used: ["openai"],
       }),
-    );
+    });
+    vi.stubGlobal("fetch", fetchSpy);
 
     const res = await POST(postRequest({ prompt: "hello" }));
     const json = await res.json();
@@ -226,16 +249,36 @@ describe("POST /api/query", () => {
     expect(res.status).toBe(200);
     expect(json.answer).toBe("The answer.");
     expect(json._source).toBe("python-ensemble");
-    expect(mocks.consumeCredits).toHaveBeenCalledWith("user-1", 1, expect.objectContaining({ id: "user-1" }));
+    const sentBody = JSON.parse(fetchSpy.mock.calls[0][1].body);
+    // The row's encrypted_key was "enc-openai-key" -- decryptApiKey's mock
+    // strips the "enc-" prefix, so the plaintext forwarded here is never the
+    // stored ciphertext itself.
+    expect(sentBody.provider_keys).toEqual({ openai: ["plain-openai-key"] });
+    expect(mocks.incrementApiKeyUsage).toHaveBeenCalledWith("key-1");
   });
 
-  it("still consumes a credit even when the ensemble call then fails (credit is spent up front, atomically, before the call)", async () => {
+  it("never forwards provider_keys for a local_only request, and never decrypts the user's keys for it", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ answer: "Local answer.", candidates: [], sources: [], metrics: {} }),
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const res = await POST(postRequest({ prompt: "hello", local_only: true }));
+
+    expect(res.status).toBe(200);
+    const sentBody = JSON.parse(fetchSpy.mock.calls[0][1].body);
+    expect(sentBody.provider_keys).toBeUndefined();
+    expect(mocks.getApiKeys).not.toHaveBeenCalled();
+  });
+
+  it("still records provider-key usage even when the ensemble call then fails (fire-and-forget, not conditioned on success)", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("connect ECONNREFUSED")));
 
     const res = await POST(postRequest({ prompt: "hello" }));
 
     expect(res.status).toBe(503);
-    expect(mocks.consumeCredits).toHaveBeenCalledWith("user-1", 1, expect.objectContaining({ id: "user-1" }));
+    expect(mocks.incrementApiKeyUsage).toHaveBeenCalledWith("key-1");
   });
 
   describe("stream: true (Feature 2)", () => {
@@ -349,19 +392,6 @@ describe("POST /api/query", () => {
       expect(sentBody.local_only).toBe(true);
     });
 
-    it("bypasses the daily spend cap entirely for a local-only request", async () => {
-      vi.stubEnv("DAILY_PROVIDER_SPEND_CAP_USD", "1");
-      mocks.getTodayProviderSpendUsd.mockResolvedValue(999); // would otherwise block
-      const fetchSpy = vi.fn().mockResolvedValue(
-        jsonResponse({ answer: "Local answer.", candidates: [], sources: [], metrics: {} })
-      );
-      vi.stubGlobal("fetch", fetchSpy);
-
-      const res = await POST(postRequest({ prompt: "hello", local_only: true }));
-
-      expect(res.status).toBe(200);
-      expect(mocks.getTodayProviderSpendUsd).not.toHaveBeenCalled();
-    });
   });
 
   describe("mode (Phase 1)", () => {
@@ -445,7 +475,10 @@ describe("POST /api/query", () => {
 
       expect(res.status).toBe(200);
       expect(mocks.getProfile).toHaveBeenCalledWith("owner-1");
-      expect(mocks.consumeCredits).toHaveBeenCalledWith("owner-1", 1, expect.anything());
+      // BYO provider keys are loaded against the team owner's tenant too,
+      // same as credits/billing used to be -- a member's query runs on the
+      // keys the owner connected, not anything of their own.
+      expect(mocks.getApiKeys).toHaveBeenCalledWith("owner-1");
       expect(mocks.insertQuery).toHaveBeenCalledWith(
         expect.objectContaining({ user_id: "owner-1", actor_id: "member-1" })
       );

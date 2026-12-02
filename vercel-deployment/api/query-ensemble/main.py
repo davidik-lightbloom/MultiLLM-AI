@@ -185,9 +185,29 @@ async def rate_limit(request: Request, call_next):
     return await call_next(request)
 
 
-providers = build_provider_stack()
+# BYOK is mandatory on this hosted, multi-tenant service: there is no
+# platform-wide pool of provider keys any more, so there is deliberately no
+# module-level `providers` stack built from env vars here (contrast with the
+# standalone CLI tools, which still call build_provider_stack() with its
+# allow_platform_keys=True default against a single operator's own exported
+# env vars -- that's a different story, see build_provider_stack's own
+# docstring). Every request must resolve its own provider stack from its own
+# request.provider_keys via _resolve_request_providers below; local_only
+# mode is the one path that needs no provider keys at all.
 source_index = SourceIndex(SOURCES_DIR)
 source_index.refresh()
+
+
+def _local_model_available() -> bool:
+    """Best-effort check used only for the /api/health report below -- never
+    raises, unlike build_provider_stack(local_only=True) which deliberately
+    does when asked to actually serve a local-only request."""
+    try:
+        from local_models import LocalTransformerProvider
+
+        return bool(LocalTransformerProvider().size())
+    except Exception:
+        return False
 
 BOT_COUNT = parse_int_env("BOT_COUNT", default=4, minimum=2, maximum=MAX_PARALLEL_BOTS)
 PRIVACY_REDACTION = parse_bool_env("PRIVACY_REDACTION", True)
@@ -252,23 +272,39 @@ def _resolve_request_providers(request: "QueryRequest"):
     requests/users. request.provider_keys itself is never logged (only which
     providers ended up in use, by name).
 
+    BYOK is mandatory: outside local_only mode, every request must bring its
+    own provider_keys (the Next.js layer -- route.ts's loadUserProviderKeys
+    -- already refuses to even call this service without them, but this is
+    the actual enforcement point, not that one). There is no platform-pool
+    fallback any more, so build_provider_stack() is always called with
+    allow_platform_keys=False here.
+
     local_only=True rebuilds via build_provider_stack(local_only=True)
-    rather than filtering the general `providers`/BYO stack by name --
-    build_provider_stack() deliberately excludes the local model from the
-    general stack (see its own comment), so it would never be found there
-    to filter back out."""
+    rather than filtering the BYO stack by name -- build_provider_stack()
+    deliberately excludes the local model from the general stack (see its
+    own comment), so it would never be found there to filter back out."""
     if request.local_only:
         try:
             return build_provider_stack(user_keys=request.provider_keys, local_only=True)
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    request_providers = providers
-    if request.provider_keys:
-        request_providers = build_provider_stack(user_keys=request.provider_keys) or providers
+    if not request.provider_keys:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                "No provider API keys configured. MultiLLM is bring-your-own-key: "
+                "add at least one provider key (OpenAI, Gemini, Mistral, Groq, or "
+                "OpenRouter) in Settings -> Provider Keys to run a query."
+            ),
+        )
 
+    request_providers = build_provider_stack(user_keys=request.provider_keys, allow_platform_keys=False)
     if not request_providers:
-        raise HTTPException(status_code=503, detail="No providers configured. Set API keys.")
+        raise HTTPException(
+            status_code=503,
+            detail="None of your configured provider keys resolved to a usable provider.",
+        )
     return request_providers
 
 
@@ -505,11 +541,16 @@ async def query_ensemble_stream(request: QueryRequest, http_request: Request):
 
 @app.get("/api/health")
 async def health():
+    # BYOK mandatory: there's no platform provider pool to report a count or
+    # status for any more (see the module-scope comment above the removed
+    # `providers` global) -- what this can honestly report is whether the
+    # local model is available (the one provider that never needs a key) and
+    # the knowledge-source index's own state.
     return {
         "status": "ok",
-        "providers": len(providers),
+        "mode": "byok",
+        "local_model_available": _local_model_available(),
         "sources": len(source_index.loaded_files),
-        "provider_status": format_provider_status(providers),
     }
 
 

@@ -7,6 +7,12 @@ import { useAuth } from "@/components/auth/AuthProvider";
 
 const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
+  // BYOK is mandatory -- a query fails without at least one connected
+  // provider key (see src/app/api/query/route.ts), so this is listed right
+  // after the dashboard itself, ahead of the platform gateway "API Keys"
+  // page (a separate, more niche feature: generating an mllm_... key for
+  // programmatic access to MultiLLM's own API, not a provider key at all).
+  { href: "/dashboard/provider-keys", label: "Provider Keys" },
   { href: "/dashboard/projects", label: "Client Projects" },
   { href: "/dashboard/api-keys", label: "API Keys" },
   { href: "/dashboard/analytics", label: "Analytics" },

@@ -72,10 +72,19 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY
 ENCRYPTION_KEY
 NEXT_PUBLIC_CONTACT_EMAIL
-OPENAI_API_KEY (optional)
-GEMINI_API_KEY (optional)
-MISTRAL_API_KEY (optional)
 ```
+
+**BYOK is mandatory; there is no platform provider-key pool any more.**
+`OPENAI_API_KEY`/`GEMINI_API_KEY`/`MISTRAL_API_KEY`/`GROQ_API_KEY` are **not**
+read by the hosted query path at all (`api/query-ensemble/main.py` always
+calls `build_provider_stack(allow_platform_keys=False)` for a real request --
+see the "BYOK is mandatory" section below). Setting them on this Vercel
+project would have no effect on production queries; they only matter if
+you run `ai_client.py` directly as a local CLI tool (README.md's Quickstart
+step 3). Each user instead connects their own key from the dashboard's
+Provider Keys page (`/dashboard/provider-keys`, `POST /api/provider-keys`),
+encrypted at rest with `ENCRYPTION_KEY` the same way `platform_api_keys`
+already were.
 
 ### 3. Generate Encryption Key
 ```bash
@@ -230,14 +239,19 @@ Two related things live in `ai_client.py` (vendored into
   subsequent calls instead of being retried immediately. Shared across
   serverless instances via `UPSTASH_REDIS_REST_URL`/`TOKEN` when configured
   (falls back to in-memory per instance otherwise -- same trade-off as the
-  Next.js rate limiter). When a user's own BYO key for a provider is
-  supplied, the platform's own key for that same provider (if configured) is
-  attached as a lower-priority fallback, so a drained BYO key doesn't fail
-  that user's query outright -- except for the combined OpenAI/OpenRouter
-  slot, where a user's OpenRouter key and the platform's real OpenAI key
-  need different base URLs and can't safely share one `OpenAIProvider`
-  instance; that combination keeps the original behavior (BYO key only, no
-  platform fallback).
+  Next.js rate limiter). If a user supplied more than one key for the same
+  provider, they're still round-robined/tiered against each other the same
+  way. **BYOK is mandatory, so there is no platform-key fallback behind a
+  drained BYO key any more**: the hosted service always calls
+  `build_provider_stack(user_keys=..., allow_platform_keys=False)` (see
+  `main.py`'s `_resolve_request_providers`), so a drained/invalid BYO key
+  simply fails that provider for that user until they fix it -- it is never
+  quietly backstopped by the platform's own key for that provider. The
+  `allow_platform_keys=True` default (platform key tiered in behind a user
+  key, when both resolve to the same base URL) still exists in
+  `build_provider_stack` itself, but is now exercised only by the standalone
+  CLI tools against a single operator's own env vars, never by this hosted
+  service.
 
 ### Known limitations: where should training actually run?
 
@@ -270,10 +284,10 @@ seconds, not minutes.
 | `INTERNAL_API_SECRET` | Yes | Shared secret Next.js sends to the Python functions |
 | `APP_ORIGIN` | Yes | Deployed app origin; CORS allow-list for the query-ensemble function |
 | `PYTHON_TRAINING_URL` | No (currently unused) | URL of the deployed training-job Python function -- leave unset; `training-job` is disabled in production, see the Known Gap note above |
-| `OPENAI_API_KEY` | No | OpenAI/OpenRouter API key |
-| `GEMINI_API_KEY` | No | Google Gemini API key |
-| `MISTRAL_API_KEY` | No | Mistral API key |
-| `GROQ_API_KEY` | No | Groq API key |
+| `OPENAI_API_KEY` | No, and not used by this app | Only read by the standalone `ai_client.py` CLI; BYOK is mandatory for the hosted query path, see "BYOK is mandatory" above |
+| `GEMINI_API_KEY` | No, and not used by this app | Same as `OPENAI_API_KEY` above |
+| `MISTRAL_API_KEY` | No, and not used by this app | Same as `OPENAI_API_KEY` above |
+| `GROQ_API_KEY` | No, and not used by this app | Same as `OPENAI_API_KEY` above |
 | `ANON_DAILY_QUERY_CAP` | No | Global daily cap across all anonymous (no-account) queries combined, on top of the 3/min per-IP limit (default: 200) |
 | `BOT_COUNT` | No | Parallel bots (default: 4) |
 | `PRIVACY_REDACTION` | No | Enable PII redaction (default: 1) |

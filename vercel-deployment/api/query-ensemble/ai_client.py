@@ -1103,23 +1103,34 @@ def _tiered_keys(
 def build_provider_stack(
     user_keys: "Dict[str, List[str]] | None" = None,
     local_only: bool = False,
+    allow_platform_keys: bool = True,
 ) -> List[ChatProvider]:
     """Build the provider stack, preferring a caller's own keys per-provider.
 
     `user_keys` (e.g. {"openai": [...], "gemini": [...], "openrouter": [...]})
     lets a multi-tenant caller (the SaaS) run a query against a specific
     user's own BYO provider keys instead of this process's platform keys.
-    Any provider the caller hasn't supplied a key for still falls back to the
-    platform's env-configured keys, so the ensemble stays multi-provider even
-    for a user who only connected one of their own keys. Never log the
-    contents of `user_keys`.
 
-    When a user DOES supply a key for a provider, the platform's own key for
-    that same provider (if any) is still loaded and attached as a tier-1
-    fallback (see _tiered_keys) -- so if the user's key gets rate-limited
-    mid-request, the platform's key picks up the rest of that request and
-    every subsequent one, rather than failing that provider for the user
-    until they notice and fix their key.
+    `allow_platform_keys` controls whether a provider the caller hasn't
+    supplied a key for may still fall back to this process's own
+    env-configured (OPENAI_API_KEYS etc.) keys:
+
+      - True (the default): preserves this function's original, pre-BYOK
+        behavior -- this is what the standalone CLI tools (ai_client_app.py,
+        ai_client_ui.py, ai_client_test_ui.py, and this module's own `python
+        ai_client.py` entry point) rely on, each a single operator running
+        against their own locally-exported env vars. There is no "platform"
+        in that story, just one person's own keys -- so loading them here is
+        no different from loading `user_keys` would be.
+      - False: the hosted multi-tenant service's mode (see vercel-deployment/
+        api/query-ensemble/main.py). The SaaS no longer calls any provider
+        with its own pooled keys on a user's behalf -- BYOK is mandatory --
+        so every provider slot comes from `user_keys` alone, with no platform
+        key ever loaded or tiered in behind it, even as a fallback. A
+        provider the caller didn't supply a key for is simply absent from
+        the returned stack.
+
+    Never log the contents of `user_keys`.
 
     `local_only=True` (Feature 4) skips every remote provider entirely and
     returns only the local TinyGPT provider -- the single place this
@@ -1158,10 +1169,14 @@ def build_provider_stack(
     # local_only=True, its original documented purpose above.
 
     user_openai_keys = user_keys.get("openai") or user_keys.get("openrouter")
-    platform_openai_keys = load_keys_from_env(
-        multi_env="OPENAI_API_KEYS",
-        single_env="OPENAI_API_KEY",
-        file_env="OPENAI_API_KEYS_FILE",
+    platform_openai_keys = (
+        load_keys_from_env(
+            multi_env="OPENAI_API_KEYS",
+            single_env="OPENAI_API_KEY",
+            file_env="OPENAI_API_KEYS_FILE",
+        )
+        if allow_platform_keys
+        else None
     )
     # The "openai" slot is also where OpenRouter keys live (same OpenAI-
     # compatible client, different base_url inferred from the key's own
@@ -1186,20 +1201,28 @@ def build_provider_stack(
             openai_model = DEFAULT_OPENROUTER_MODEL if "openrouter.ai" in base_url else DEFAULT_OPENAI_MODEL
         providers.append(OpenAIProvider(api_keys=openai_keys, model=openai_model, base_url=base_url))
 
-    platform_gemini_keys = load_keys_from_env(
-        multi_env="GEMINI_API_KEYS",
-        single_env="GEMINI_API_KEY",
-        file_env="GEMINI_API_KEYS_FILE",
+    platform_gemini_keys = (
+        load_keys_from_env(
+            multi_env="GEMINI_API_KEYS",
+            single_env="GEMINI_API_KEY",
+            file_env="GEMINI_API_KEYS_FILE",
+        )
+        if allow_platform_keys
+        else None
     )
     gemini_keys = _tiered_keys(user_keys.get("gemini"), platform_gemini_keys)
     if gemini_keys:
         gemini_model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
         providers.append(GeminiProvider(api_keys=gemini_keys, model=gemini_model))
 
-    platform_mistral_keys = load_keys_from_env(
-        multi_env="MISTRAL_API_KEYS",
-        single_env="MISTRAL_API_KEY",
-        file_env="MISTRAL_API_KEYS_FILE",
+    platform_mistral_keys = (
+        load_keys_from_env(
+            multi_env="MISTRAL_API_KEYS",
+            single_env="MISTRAL_API_KEY",
+            file_env="MISTRAL_API_KEYS_FILE",
+        )
+        if allow_platform_keys
+        else None
     )
     mistral_keys = _tiered_keys(user_keys.get("mistral"), platform_mistral_keys)
     if mistral_keys:
@@ -1207,11 +1230,16 @@ def build_provider_stack(
         providers.append(MistralProvider(api_keys=mistral_keys, model=mistral_model))
 
     # Groq has one fixed base_url regardless of key source, so unlike the
-    # "openai" slot above there's no base_url ambiguity -- always safe to tier.
-    platform_groq_keys = load_keys_from_env(
-        multi_env="GROQ_API_KEYS",
-        single_env="GROQ_API_KEY",
-        file_env="GROQ_API_KEYS_FILE",
+    # "openai" slot above there's no base_url ambiguity -- always safe to tier
+    # (when platform keys are allowed at all).
+    platform_groq_keys = (
+        load_keys_from_env(
+            multi_env="GROQ_API_KEYS",
+            single_env="GROQ_API_KEY",
+            file_env="GROQ_API_KEYS_FILE",
+        )
+        if allow_platform_keys
+        else None
     )
     groq_keys = _tiered_keys(user_keys.get("groq"), platform_groq_keys)
     if groq_keys:

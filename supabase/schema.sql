@@ -47,6 +47,18 @@ CREATE TABLE IF NOT EXISTS public.api_keys (
     UNIQUE(user_id, provider)
 );
 
+-- Backfill: 'groq' was always a supported BYO provider on the Python side
+-- (ai_client.py's build_provider_stack reads user_keys.get("groq")) but was
+-- never added to this CHECK, so a user's Groq key could never actually be
+-- stored -- the one provider build_provider_stack supports that this
+-- constraint silently rejected. Named to match the constraint Postgres
+-- itself generates for an inline column CHECK (`<table>_<column>_check`), so
+-- this drops that same auto-generated constraint before re-adding it with
+-- 'groq' included; a no-op on a database that's already been migrated.
+ALTER TABLE public.api_keys DROP CONSTRAINT IF EXISTS api_keys_provider_check;
+ALTER TABLE public.api_keys ADD CONSTRAINT api_keys_provider_check
+    CHECK (provider IN ('openai', 'gemini', 'mistral', 'groq', 'openrouter'));
+
 -- Query History
 CREATE TABLE IF NOT EXISTS public.queries (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

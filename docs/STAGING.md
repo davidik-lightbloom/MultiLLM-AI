@@ -50,13 +50,19 @@ hold **different values** per environment:
 | `INTERNAL_API_SECRET` | its own random value | a *different* random value |
 | `ENCRYPTION_KEY` | its own 32-byte key | a *different* 32-byte key (staging-encrypted API keys must never be decryptable with the production key, or vice versa) |
 | `APP_ORIGIN` | production domain | staging's Vercel preview URL |
-| Provider API keys (`OPENAI_API_KEY`, etc.) | real/paid keys | separate keys or low-limit test keys, so staging traffic never burns production quota/budget |
-| `DAILY_PROVIDER_SPEND_CAP_USD` | your real cap | a small cap, so a staging bug can't run up a real bill |
 | `RESEND_API_KEY` / `EMAIL_FROM` | real sending account | a Resend test-mode key, or leave unset (emails log to the console instead -- see `src/lib/email.ts`) |
 | `CRON_SECRET` | its own random value | a *different* random value |
 
 Everything else (`BOT_COUNT`, `PRIVACY_REDACTION`, rate-limit tunables,
 `QUERY_RATE_LIMIT_PER_MINUTE`, etc.) can reasonably stay the same in both.
+
+Note: provider API keys (`OPENAI_API_KEY`, etc.) and a daily provider-spend
+cap used to need their own staging-vs-production row here. BYOK is now
+mandatory -- the hosted query path never calls a remote provider with any
+key of its own, staging included, so there's nothing of the platform's left
+to separate or cap per environment. Staging traffic runs against whatever
+provider key each staging test account connects from its own Provider Keys
+page, same as production.
 
 Note: `next.config.js` hard-fails a build when `VERCEL_ENV === "production"`
 and `NEXT_PUBLIC_CONTACT_EMAIL` is unset. Vercel sets `VERCEL_ENV` to
