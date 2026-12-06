@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   authenticateApiKey: vi.fn(),
   getProfile: vi.fn(),
-  consumeCredits: vi.fn(),
   getApiKeys: vi.fn(),
   getClientProject: vi.fn(),
   incrementApiKeyUsage: vi.fn(),
@@ -16,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   getClientIp: vi.fn(),
   decryptApiKey: vi.fn(),
   insertQuery: vi.fn(),
-  getTodayProviderSpendUsd: vi.fn(),
   recordQueryError: vi.fn(),
   getTeamContext: vi.fn(),
 }));
@@ -25,11 +23,9 @@ vi.mock("@/lib/supabase/serverAuth", () => ({ getAuthenticatedUserId: mocks.getA
 vi.mock("@/lib/apiKeyAuth", () => ({ authenticateApiKey: mocks.authenticateApiKey }));
 vi.mock("@/lib/supabase/services", () => ({
   getProfile: mocks.getProfile,
-  consumeCredits: mocks.consumeCredits,
   getApiKeys: mocks.getApiKeys,
   getClientProject: mocks.getClientProject,
   incrementApiKeyUsage: mocks.incrementApiKeyUsage,
-  getTodayProviderSpendUsd: mocks.getTodayProviderSpendUsd,
   recordQueryError: mocks.recordQueryError,
 }));
 vi.mock("@/lib/supabase/client", () => ({
@@ -47,9 +43,6 @@ const PROFILE = {
   email: "user@example.com",
   name: "Test User",
   plan: "free" as const,
-  credits: 100,
-  credits_period_start: "2026-01-01T00:00:00Z",
-  plan_expires_at: null as string | null,
   is_active: true,
   local_only_mode: false,
   default_mode: "fast" as const,
@@ -84,14 +77,13 @@ describe("POST /api/query: agreement analysis passthrough", () => {
     mocks.authenticateApiKey.mockResolvedValue(null);
     mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
     mocks.getProfile.mockResolvedValue({ ...PROFILE });
-    mocks.getApiKeys.mockResolvedValue([]);
+    mocks.getApiKeys.mockResolvedValue([{ id: "k1", provider: "groq", encrypted_key: "enc" }]);
+    mocks.decryptApiKey.mockResolvedValue("customer-key");
     mocks.getClientProject.mockResolvedValue(null);
-    mocks.consumeCredits.mockResolvedValue({ success: true, remainingCredits: 99 });
     mocks.getClientIp.mockReturnValue("127.0.0.1");
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
     mocks.insertQuery.mockResolvedValue({ data: null, error: null });
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
-    mocks.getTodayProviderSpendUsd.mockResolvedValue(0);
     mocks.recordQueryError.mockResolvedValue(undefined);
   });
 

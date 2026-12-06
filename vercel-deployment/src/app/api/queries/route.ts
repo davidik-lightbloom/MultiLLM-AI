@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 //
 // A page of the caller's saved queries, newest first. Returns summaries only
 // (no answer, candidates or sources) -- fetch one in full with
-// GET /api/queries/{id}. Reads cost no credits.
+// GET /api/queries/{id}. Reads make no provider calls.
 export async function GET(req: NextRequest) {
   const caller = await resolveCallerTenant(req);
   if (!caller) {

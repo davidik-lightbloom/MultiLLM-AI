@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   authenticateApiKey: vi.fn(),
   getProfile: vi.fn(),
-  consumeCredits: vi.fn(),
   getApiKeys: vi.fn(),
   getClientProject: vi.fn(),
   incrementApiKeyUsage: vi.fn(),
@@ -13,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   getClientIp: vi.fn(),
   decryptApiKey: vi.fn(),
   insertQuery: vi.fn(),
-  getTodayProviderSpendUsd: vi.fn(),
   recordQueryError: vi.fn(),
   getTeamContext: vi.fn(),
 }));
@@ -26,11 +24,9 @@ vi.mock("@/lib/apiKeyAuth", () => ({
 }));
 vi.mock("@/lib/supabase/services", () => ({
   getProfile: mocks.getProfile,
-  consumeCredits: mocks.consumeCredits,
   getApiKeys: mocks.getApiKeys,
   getClientProject: mocks.getClientProject,
   incrementApiKeyUsage: mocks.incrementApiKeyUsage,
-  getTodayProviderSpendUsd: mocks.getTodayProviderSpendUsd,
   recordQueryError: mocks.recordQueryError,
 }));
 vi.mock("@/lib/supabase/client", () => ({
@@ -53,14 +49,13 @@ import { POST } from "./route";
 import { __clearKvMemory } from "@/lib/kv";
 import { BackendNotConfiguredError } from "@/lib/backendConfig";
 
+const KEY_ROW = { id: "k1", provider: "groq", encrypted_key: "enc" };
+
 const BASE_PROFILE = {
   id: "user-1",
   email: "user@example.com",
   name: "Test User",
   plan: "free" as const,
-  credits: 100,
-  credits_period_start: "2026-01-01T00:00:00Z",
-  plan_expires_at: null as string | null,
   is_active: true,
   local_only_mode: false,
   default_mode: "fast" as const,
@@ -79,25 +74,29 @@ function postRequest(body: unknown) {
 
 describe("POST /api/query", () => {
   beforeEach(() => {
+    // Most of this file exercises local_only, so default to a deployment that ships the
+    // local model; the "unavailable" block below switches it back off.
+    vi.stubEnv("NEXT_PUBLIC_LOCAL_ONLY_AVAILABLE", "1");
     vi.clearAllMocks();
-    // Pool counters and the response cache live in module memory; start clean.
+    // Rate-limit counters live in module memory; start clean.
     __clearKvMemory();
     mocks.authenticateApiKey.mockResolvedValue(null);
     mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
     mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE });
-    mocks.getApiKeys.mockResolvedValue([]);
+    // BYOK: every non-local request needs the account to hold a provider key.
+    mocks.getApiKeys.mockResolvedValue([KEY_ROW]);
+    mocks.decryptApiKey.mockResolvedValue("customer-groq-key");
     mocks.getClientProject.mockResolvedValue(null);
-    mocks.consumeCredits.mockResolvedValue({ success: true, remainingCredits: 99 });
     mocks.getClientIp.mockReturnValue("127.0.0.1");
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
     mocks.insertQuery.mockResolvedValue({ data: null, error: null });
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
-    mocks.getTodayProviderSpendUsd.mockResolvedValue(0);
     mocks.recordQueryError.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("rejects a request with no prompt", async () => {
@@ -130,7 +129,7 @@ describe("POST /api/query", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("treats an anonymous caller as the free tier: strict rate limit, no Deep Review", async () => {
+  it("treats an anonymous local-only caller as the free tier: strict rate limit, no Deep Review", async () => {
     mocks.getAuthenticatedUserId.mockResolvedValue(null);
     mocks.getProfile.mockResolvedValue(null);
     const fetchSpy = vi.fn().mockResolvedValue(
@@ -141,7 +140,7 @@ describe("POST /api/query", () => {
     );
     vi.stubGlobal("fetch", fetchSpy);
 
-    await POST(postRequest({ prompt: "hello", deep_review: true }));
+    await POST(postRequest({ prompt: "hello", deep_review: true, local_only: true }));
 
     expect(mocks.checkRateLimit).toHaveBeenCalledWith(expect.objectContaining({ tier: "free", identityKey: undefined }));
     const sent = JSON.parse(fetchSpy.mock.calls[0][1].body);
@@ -159,28 +158,30 @@ describe("POST /api/query", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("rejects an expired plan with 402", async () => {
-    mocks.getProfile.mockResolvedValue({
-      ...BASE_PROFILE,
-      plan_expires_at: "2020-01-01T00:00:00Z",
-    });
-    vi.stubGlobal("fetch", vi.fn());
+  it("answers 402 NO_PROVIDER_KEYS when the account has no provider keys, without calling the ensemble", async () => {
+    mocks.getApiKeys.mockResolvedValue([]);
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
 
     const res = await POST(postRequest({ prompt: "hello" }));
     const json = await res.json();
 
     expect(res.status).toBe(402);
-    expect(json.error).toMatch(/expired/i);
+    expect(json.code).toBe("NO_PROVIDER_KEYS");
+    expect(json.error).toMatch(/provider key/i);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("rejects a request when consumeCredits reports insufficient credits, without calling the ensemble", async () => {
-    mocks.consumeCredits.mockResolvedValue({ success: false });
+  it("answers 402 NO_PROVIDER_KEYS for an anonymous caller (there is no platform pool to fall back on)", async () => {
+    mocks.getAuthenticatedUserId.mockResolvedValue(null);
+    mocks.getProfile.mockResolvedValue(null);
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
     const res = await POST(postRequest({ prompt: "hello" }));
 
     expect(res.status).toBe(402);
+    expect((await res.json()).code).toBe("NO_PROVIDER_KEYS");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -254,20 +255,18 @@ describe("POST /api/query", () => {
     expect(json.error).toMatch(/sign up/i);
   });
 
-  it("returns a real answer and consumes a credit on a successful ensemble response", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          answer: "The answer.",
-          candidates: [{ provider_name: "openai", model: "gpt-4o-mini" }],
-          sources: [],
-          metrics: { top_score: 0.9, latency_ms: 1200 },
-          providers_used: ["openai"],
-        }),
+  it("returns a real answer from the user's own keys, forwarding them with key_policy byok_only", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        answer: "The answer.",
+        candidates: [{ provider_name: "openai", model: "gpt-4o-mini" }],
+        sources: [],
+        metrics: { top_score: 0.9, latency_ms: 1200 },
+        providers_used: ["openai"],
       }),
-    );
+    });
+    vi.stubGlobal("fetch", fetchSpy);
 
     const res = await POST(postRequest({ prompt: "hello" }));
     const json = await res.json();
@@ -275,16 +274,19 @@ describe("POST /api/query", () => {
     expect(res.status).toBe(200);
     expect(json.answer).toBe("The answer.");
     expect(json._source).toBe("python-ensemble");
-    expect(mocks.consumeCredits).toHaveBeenCalledWith("user-1", 1, expect.objectContaining({ id: "user-1" }));
+    expect(json.provider_source).toBe("own_keys");
+    const sent = JSON.parse(fetchSpy.mock.calls[0][1].body);
+    expect(sent.key_policy).toBe("byok_only");
+    expect(sent.provider_keys).toEqual({ groq: ["customer-groq-key"] });
   });
 
-  it("still consumes a credit even when the ensemble call then fails (credit is spent up front, atomically, before the call)", async () => {
+  it("answers 503 when the ensemble call fails, and records the error against the account", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("connect ECONNREFUSED")));
 
     const res = await POST(postRequest({ prompt: "hello" }));
 
     expect(res.status).toBe(503);
-    expect(mocks.consumeCredits).toHaveBeenCalledWith("user-1", 1, expect.objectContaining({ id: "user-1" }));
+    expect(mocks.recordQueryError).toHaveBeenCalledWith("user-1", "ensemble_unavailable");
   });
 
   describe("stream: true (Feature 2)", () => {
@@ -380,10 +382,7 @@ describe("POST /api/query", () => {
       expect(mocks.insertQuery).toHaveBeenCalledWith(
         expect.objectContaining({ answer: "Streamed answer.", top_provider: "Groq (OpenAI API)" })
       );
-      // Regression guard: the streaming path must cost its query the same
-      // way the non-streaming path does, or the global daily spend cap
-      // silently never sees any spend from stream:true traffic (the main
-      // homepage UI always sends stream:true).
+      // The streaming path records the same cost estimate as the non-streaming one.
       const insertedRecord = mocks.insertQuery.mock.calls[0][0];
       expect(insertedRecord.estimated_cost_usd).toBeGreaterThan(0);
     });
@@ -433,18 +432,66 @@ describe("POST /api/query", () => {
       expect(sentBody.local_only).toBe(true);
     });
 
-    it("bypasses the daily spend cap entirely for a local-only request", async () => {
-      vi.stubEnv("DAILY_PROVIDER_SPEND_CAP_USD", "1");
-      mocks.getTodayProviderSpendUsd.mockResolvedValue(999); // would otherwise block
+    it("needs no provider keys, and never loads or decrypts any", async () => {
+      mocks.getApiKeys.mockResolvedValue([]);
       const fetchSpy = vi.fn().mockResolvedValue(
         jsonResponse({ answer: "Local answer.", candidates: [], sources: [], metrics: {} })
       );
       vi.stubGlobal("fetch", fetchSpy);
 
       const res = await POST(postRequest({ prompt: "hello", local_only: true }));
+      const json = await res.json();
 
       expect(res.status).toBe(200);
-      expect(mocks.getTodayProviderSpendUsd).not.toHaveBeenCalled();
+      expect(json.provider_source).toBe("local_only");
+      expect(mocks.decryptApiKey).not.toHaveBeenCalled();
+      expect(JSON.parse(fetchSpy.mock.calls[0][1].body).provider_keys).toBeUndefined();
+    });
+  });
+
+  describe("local_only unavailable (default deployment)", () => {
+    beforeEach(() => {
+      vi.stubEnv("NEXT_PUBLIC_LOCAL_ONLY_AVAILABLE", "");
+    });
+
+    it("refuses an explicit local_only request with 400 LOCAL_ONLY_UNAVAILABLE and calls nothing", async () => {
+      const fetchSpy = vi.fn();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const res = await POST(postRequest({ prompt: "hello", local_only: true }));
+      const json = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(json.code).toBe("LOCAL_ONLY_UNAVAILABLE");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it("ignores a saved local_only_mode profile preference and runs a normal BYOK query", async () => {
+      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, local_only_mode: true });
+      const fetchSpy = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ answer: "ok", candidates: [], sources: [], metrics: {} }),
+      });
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const res = await POST(postRequest({ prompt: "hello" }));
+      const json = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(json.provider_source).toBe("own_keys");
+      expect(JSON.parse(fetchSpy.mock.calls[0][1].body).local_only).toBeUndefined();
+    });
+
+    it("does not suggest local_only in the anonymous 402 message", async () => {
+      mocks.getAuthenticatedUserId.mockResolvedValue(null);
+      mocks.getProfile.mockResolvedValue(null);
+      vi.stubGlobal("fetch", vi.fn());
+
+      const res = await POST(postRequest({ prompt: "hello" }));
+      const json = await res.json();
+
+      expect(res.status).toBe(402);
+      expect(json.error).not.toMatch(/local_only/i);
     });
   });
 
@@ -642,7 +689,8 @@ describe("POST /api/query", () => {
       mocks.getProfile.mockResolvedValue(null);
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okEnsemble()));
 
-      const res = await POST(postRequest({ prompt: "hello" }));
+      // Anonymous callers can only use the keyless local-only mode.
+      const res = await POST(postRequest({ prompt: "hello", local_only: true }));
       const json = await res.json();
 
       expect(json.query_id).toBeNull();
@@ -692,7 +740,7 @@ describe("POST /api/query", () => {
       return { ok: true, json: async () => body };
     }
 
-    it("bills/saves a team member's query against the team owner's tenant, tagging actor_id with the real caller", async () => {
+    it("uses the team owner's tenant keys and saves a member's query against it, tagging actor_id with the real caller", async () => {
       mocks.getAuthenticatedUserId.mockResolvedValue("member-1");
       mocks.getTeamContext.mockResolvedValue({ tenantId: "owner-1", role: "member" });
       vi.stubGlobal(
@@ -706,7 +754,7 @@ describe("POST /api/query", () => {
 
       expect(res.status).toBe(200);
       expect(mocks.getProfile).toHaveBeenCalledWith("owner-1");
-      expect(mocks.consumeCredits).toHaveBeenCalledWith("owner-1", 1, expect.anything());
+      expect(mocks.getApiKeys).toHaveBeenCalledWith("owner-1");
       expect(mocks.insertQuery).toHaveBeenCalledWith(
         expect.objectContaining({ user_id: "owner-1", actor_id: "member-1" })
       );
@@ -729,196 +777,80 @@ describe("POST /api/query", () => {
     });
   });
 
-  describe("provider source, pool caps and response cache", () => {
+  describe("bring your own keys", () => {
     const OK = { answer: "Merged answer.", candidates: [], sources: [], metrics: {}, provider_failures: [] };
-    const okFetch = (body: Record<string, unknown> = OK) =>
-      vi.fn().mockResolvedValue({ ok: true, json: async () => body, headers: new Headers() });
+    const okFetch = () =>
+      vi.fn().mockResolvedValue({ ok: true, json: async () => OK, headers: new Headers() });
     const sent = (spy: ReturnType<typeof vi.fn>, call = 0) => JSON.parse(spy.mock.calls[call][1].body);
-    const KEY_ROW = { id: "k1", provider: "groq", encrypted_key: "enc" };
 
-    beforeEach(() => {
-      mocks.decryptApiKey.mockResolvedValue("customer-groq-key");
-    });
-    afterEach(() => {
-      vi.unstubAllEnvs();
+    it("runs every plan on the account's own keys only, never a platform pool", async () => {
+      for (const plan of ["free", "pro", "enterprise"] as const) {
+        mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan });
+        const fetchSpy = okFetch();
+        vi.stubGlobal("fetch", fetchSpy);
+
+        const res = await POST(postRequest({ prompt: `question for ${plan}` }));
+
+        expect(res.status).toBe(200);
+        expect(sent(fetchSpy).key_policy).toBe("byok_only");
+        expect(sent(fetchSpy).provider_keys).toEqual({ groq: ["customer-groq-key"] });
+        expect((await res.json()).provider_source).toBe("own_keys");
+      }
     });
 
-    it("sends a free account's query to the pool and says so", async () => {
+    it("groups several stored keys by provider", async () => {
+      mocks.getApiKeys.mockResolvedValue([KEY_ROW, { id: "k2", provider: "openai", encrypted_key: "enc2" }]);
+      mocks.decryptApiKey.mockImplementation(async (enc: string) => `plain-${enc}`);
       const fetchSpy = okFetch();
       vi.stubGlobal("fetch", fetchSpy);
 
-      const res = await POST(postRequest({ prompt: "pool question" }));
-      const json = await res.json();
+      await POST(postRequest({ prompt: "two providers" }));
 
-      expect(sent(fetchSpy).key_policy).toBe("pool_fallback");
-      expect(sent(fetchSpy).provider_keys).toBeUndefined();
-      expect(json.provider_source).toBe("pool");
-      expect(res.headers.get("x-multillm-cache")).toBe("miss");
+      expect(sent(fetchSpy).provider_keys).toEqual({ groq: ["plain-enc"], openai: ["plain-enc2"] });
     });
 
-    it("refuses a paid account that has no keys of its own, before charging a credit or calling a provider", async () => {
-      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
-      const fetchSpy = okFetch();
+    it("sends key_policy byok_only on the streaming path too", async () => {
+      const body = "data: " + JSON.stringify({ event: "done", answer: "a", candidates: [], sources: [], metrics: {} }) + "\n\n";
+      const fetchSpy = vi.fn().mockResolvedValue({
+        ok: true,
+        body: new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode(body));
+            c.close();
+          },
+        }),
+      });
       vi.stubGlobal("fetch", fetchSpy);
 
-      const res = await POST(postRequest({ prompt: "paid question" }));
+      const res = await POST(postRequest({ prompt: "hello", stream: true }));
+      await res.text();
 
-      expect(res.status).toBe(400);
-      expect((await res.json()).code).toBe("PROVIDER_KEY_REQUIRED");
-      expect(mocks.consumeCredits).not.toHaveBeenCalled();
+      expect(sent(fetchSpy).key_policy).toBe("byok_only");
+      expect(sent(fetchSpy).provider_keys).toEqual({ groq: ["customer-groq-key"] });
+    });
+
+    it("refuses a streaming request with no keys before opening any stream", async () => {
+      mocks.getApiKeys.mockResolvedValue([]);
+      const fetchSpy = vi.fn();
+      vi.stubGlobal("fetch", fetchSpy);
+
+      const res = await POST(postRequest({ prompt: "hello", stream: true }));
+
+      expect(res.status).toBe(402);
+      expect((await res.json()).code).toBe("NO_PROVIDER_KEYS");
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it("runs a paid account on its own keys only", async () => {
-      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
-      mocks.getApiKeys.mockResolvedValue([KEY_ROW]);
+    it("does not cache: an identical repeat is a fresh provider call", async () => {
       const fetchSpy = okFetch();
       vi.stubGlobal("fetch", fetchSpy);
 
-      const res = await POST(postRequest({ prompt: "paid question" }));
+      const first = await POST(postRequest({ prompt: "Same words" }));
+      const second = await POST(postRequest({ prompt: "Same words" }));
 
-      expect(res.status).toBe(200);
-      expect(sent(fetchSpy).key_policy).toBe("byok_only");
-      expect(sent(fetchSpy).provider_keys).toEqual({ groq: ["customer-groq-key"] });
-      expect((await res.json()).provider_source).toBe("own_keys");
-    });
-
-    it("keeps a pilot (paid plan with an expiry) on the pool", async () => {
-      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro", plan_expires_at: "2099-01-01T00:00:00Z" });
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      const res = await POST(postRequest({ prompt: "pilot question" }));
-
-      expect(res.status).toBe(200);
-      expect(sent(fetchSpy).key_policy).toBe("pool_fallback");
-    });
-
-    it("lets a rollout switch put paid accounts on the pool", async () => {
-      vi.stubEnv("POOL_FOR_PAID", "1");
-      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      expect((await POST(postRequest({ prompt: "q" }))).status).toBe(200);
-      expect(sent(fetchSpy).key_policy).toBe("pool_fallback");
-    });
-
-    it("serves an identical repeat from the cache: no provider call, no second credit", async () => {
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      const first = await POST(postRequest({ prompt: "Cache me" }));
-      const second = await POST(postRequest({ prompt: "  Cache   me " }));
-      const json = await second.json();
-
-      expect(first.headers.get("x-multillm-cache")).toBe("miss");
-      expect(second.headers.get("x-multillm-cache")).toBe("hit");
-      expect(json.answer).toBe("Merged answer.");
-      expect(json.cache.status).toBe("hit");
-      expect(typeof json.cache.age_seconds).toBe("number");
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(mocks.consumeCredits).toHaveBeenCalledTimes(1);
-    });
-
-    it("never shares a cached answer between accounts", async () => {
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      await POST(postRequest({ prompt: "Same words" }));
-      mocks.getAuthenticatedUserId.mockResolvedValue("user-2");
-      mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, id: "user-2" });
-      const other = await POST(postRequest({ prompt: "Same words" }));
-
-      expect(other.headers.get("x-multillm-cache")).toBe("miss");
       expect(fetchSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it("honours cache:false and bypasses the cache", async () => {
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      await POST(postRequest({ prompt: "fresh please" }));
-      const second = await POST(postRequest({ prompt: "fresh please", cache: false }));
-
-      expect(second.headers.get("x-multillm-cache")).toBe("bypass");
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it("does not cache when the account's own keys are involved", async () => {
-      mocks.getApiKeys.mockResolvedValue([KEY_ROW]);
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      const first = await POST(postRequest({ prompt: "private" }));
-      const second = await POST(postRequest({ prompt: "private" }));
-
-      expect(first.headers.get("x-multillm-cache")).toBe("bypass");
-      expect(second.headers.get("x-multillm-cache")).toBe("bypass");
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it("does not cache a partial answer", async () => {
-      const partial = { ...OK, provider_failures: [{ provider_name: "X", bot_name: "Y", reason: "timeout" }] };
-      const fetchSpy = okFetch(partial);
-      vi.stubGlobal("fetch", fetchSpy);
-
-      await POST(postRequest({ prompt: "flaky" }));
-      const second = await POST(postRequest({ prompt: "flaky" }));
-
-      expect(second.headers.get("x-multillm-cache")).toBe("miss");
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it("stops a free account at its daily pool cap without charging or calling a provider", async () => {
-      vi.stubEnv("POOL_DAILY_QUERIES_PER_ACCOUNT", "1");
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      expect((await POST(postRequest({ prompt: "one" }))).status).toBe(200);
-      const blocked = await POST(postRequest({ prompt: "two" }));
-      const json = await blocked.json();
-
-      expect(blocked.status).toBe(429);
-      expect(json.code).toBe("pool_account_daily_cap");
-      expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(mocks.consumeCredits).toHaveBeenCalledTimes(1);
-    });
-
-    it("answers 503 when the shared pool is used up for the day", async () => {
-      vi.stubEnv("POOL_DAILY_QUERIES_GLOBAL", "0");
-      vi.stubGlobal("fetch", okFetch());
-
-      const res = await POST(postRequest({ prompt: "anything" }));
-
-      expect(res.status).toBe(503);
-      expect((await res.json()).code).toBe("pool_global_daily_cap");
-    });
-
-    it("lets an account with its own keys carry on from them once the pool cap is reached", async () => {
-      vi.stubEnv("POOL_DAILY_QUERIES_PER_ACCOUNT", "1");
-      mocks.getApiKeys.mockResolvedValue([KEY_ROW]);
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      await POST(postRequest({ prompt: "one" }));
-      const second = await POST(postRequest({ prompt: "two" }));
-
-      expect(second.status).toBe(200);
-      expect(sent(fetchSpy, 1).key_policy).toBe("byok_only");
-      expect((await second.json()).provider_source).toBe("own_keys");
-    });
-
-    it("does not touch the pool or cache for local-only requests", async () => {
-      vi.stubEnv("POOL_DAILY_QUERIES_GLOBAL", "0");
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      const res = await POST(postRequest({ prompt: "local", local_only: true }));
-
-      expect(res.status).toBe(200);
-      expect(res.headers.get("x-multillm-cache")).toBe("bypass");
+      expect(first.headers.get("x-multillm-cache")).toBeNull();
+      expect(second.headers.get("x-multillm-cache")).toBeNull();
     });
   });
 
@@ -957,29 +889,6 @@ describe("POST /api/query", () => {
       );
       expect(mocks.insertQuery).not.toHaveBeenCalled();
       expect((await res.json()).no_log).toBe(true);
-    });
-
-    it("does not put the answer in the response cache, so a repeat is a fresh call", async () => {
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      const first = await POST(postRequest({ prompt: "same words", no_log: true }));
-      const second = await POST(postRequest({ prompt: "same words", no_log: true }));
-
-      expect(first.headers.get("x-multillm-cache")).toBe("bypass");
-      expect(second.headers.get("x-multillm-cache")).toBe("bypass");
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
-    });
-
-    it("does not leave an earlier logged answer to be served to a no-log request", async () => {
-      const fetchSpy = okFetch();
-      vi.stubGlobal("fetch", fetchSpy);
-
-      await POST(postRequest({ prompt: "cached before" }));
-      const res = await POST(postRequest({ prompt: "cached before", no_log: true }));
-
-      expect(res.headers.get("x-multillm-cache")).toBe("bypass");
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 
     it("does not save a streamed answer either", async () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
@@ -28,6 +28,10 @@ function postRequest(body: unknown) {
 }
 
 describe("POST /api/account/preferences", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getAuthenticatedUserId.mockResolvedValue("member-1");
@@ -68,10 +72,27 @@ describe("POST /api/account/preferences", () => {
   });
 
   it("writes to the caller's own profile when they aren't on a team", async () => {
+    vi.stubEnv("NEXT_PUBLIC_LOCAL_ONLY_AVAILABLE", "1");
     mocks.getTeamContext.mockResolvedValue({ tenantId: "member-1", role: "owner" });
 
     await POST(postRequest({ local_only_mode: true }));
 
     expect(mocks.updateProfile).toHaveBeenCalledWith("member-1", { local_only_mode: true });
+  });
+
+  describe("local_only_mode where the deployment has no local model", () => {
+    it("refuses to turn it on", async () => {
+      const res = await POST(postRequest({ local_only_mode: true }));
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).code).toBe("LOCAL_ONLY_UNAVAILABLE");
+      expect(mocks.updateProfile).not.toHaveBeenCalled();
+    });
+
+    it("still lets a saved preference be switched off", async () => {
+      await POST(postRequest({ local_only_mode: false }));
+
+      expect(mocks.updateProfile).toHaveBeenCalledWith("owner-1", { local_only_mode: false });
+    });
   });
 });

@@ -106,7 +106,7 @@ export default function DraftDpaPage() {
           <li>Requests are rate limited per account, per key and per IP address.</li>
           <li>Masking of sensitive-looking patterns before a prompt leaves for a model provider (on by default).</li>
           <li>
-            A <code>no_log</code> option keeps a request out of saved history and the answer cache. Check mode never
+            A <code>no_log</code> option keeps a request out of saved history. Check mode never
             saves what is pasted.
           </li>
           <li>Error reports sent to Sentry have request bodies, cookies, credential headers and query strings removed.</li>

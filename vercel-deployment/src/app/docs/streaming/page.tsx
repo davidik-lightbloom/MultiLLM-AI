@@ -104,7 +104,7 @@ export default function StreamingDocs() {
       </p>
 
       <p>
-        The request, authentication, credits and limits are identical to the{" "}
+        The request, authentication, provider keys and limits are identical to the{" "}
         <Link href="/docs/api">non-streaming call</Link>. The response has <code>Content-Type: text/event-stream</code>.
         Each event is one <code>data: {"{…}"}</code> line followed by a blank line.
       </p>
@@ -153,7 +153,7 @@ export default function StreamingDocs() {
       <h2 id="failures">How failures look</h2>
       <ul>
         <li>
-          <strong>Before the stream starts</strong> (rate limit, no credits, backend down), you get an ordinary JSON
+          <strong>Before the stream starts</strong> (rate limit, no provider keys, backend down), you get an ordinary JSON
           error with the matching HTTP status; see <Link href="/docs/errors">Errors &amp; limits</Link>.
         </li>
         <li>
@@ -162,8 +162,8 @@ export default function StreamingDocs() {
           failed.
         </li>
         <li>
-          A credit is spent when the request is accepted, not when the stream finishes, so a stream that fails midway
-          still costs one credit.
+          Providers bill you for the calls they answered, so a stream that fails midway can still appear on your
+          provider bill.
         </li>
       </ul>
 

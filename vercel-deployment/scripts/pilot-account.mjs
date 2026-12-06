@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Admin-only CLI for provisioning agency pilot accounts from cold-outreach.
-// Same model as demo-account.mjs (profiles.credits + profiles.plan_expires_at
-// cap access), but passwordless: no password is set on the auth user, and
+// Same model as demo-account.mjs (BYOK: no credit budget, the pilot adds their
+// own provider keys), but passwordless: no password is set on the auth user, and
 // instead of printing credentials this prints a Supabase magic-link
 // (admin.generateLink, type "magiclink") that signs the recipient straight
 // into the dashboard on click. Nothing is emailed by this script or by
@@ -9,7 +9,7 @@
 // send yourself.
 //
 //   node --env-file=.env.local scripts/pilot-account.mjs create \
-//     --email info@arteries.hu --agency "Arteries Studio" --days 14 --tier pro
+//     --email info@arteries.hu --agency "Arteries Studio" --tier pro
 //
 // Requires NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the
 // environment (already present in this repo's .env.local).
@@ -61,12 +61,10 @@ async function create(opts) {
   const email = opts.email;
   const agency = opts.agency;
   if (!email || !agency) {
-    console.error('Usage: create --email <email> --agency "<name>" [--contact "<name>"] [--days 14] [--credits 200] [--tier pro]');
+    console.error('Usage: create --email <email> --agency "<name>" [--contact "<name>"] [--tier pro]');
     process.exit(1);
   }
   const contact = opts.contact || "";
-  const days = Number(opts.days ?? 14);
-  const credits = Number(opts.credits ?? 200);
   const tier = VALID_TIERS.includes(opts.tier) ? opts.tier : "pro";
 
   let userId;
@@ -87,10 +85,9 @@ async function create(opts) {
     userId = created.user.id;
   }
 
-  const planExpiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
   const { error: profileErr } = await supabase
     .from("profiles")
-    .update({ plan: tier, credits, plan_expires_at: planExpiresAt, is_active: true, name: contact || agency })
+    .update({ plan: tier, is_active: true, name: contact || agency })
     .eq("id", userId);
   if (profileErr) {
     console.error("Failed to set up profile (auth user was still created -- clean it up manually if needed):", profileErr.message);
@@ -120,7 +117,7 @@ Pilot account ready: ${agency} <${email}>
   Sign-in link (single click, no password -- paste into the outreach email):
     ${signInLink}
 
-  Plan: ${tier}, ${credits} credits, expires ${planExpiresAt}
+  Plan: ${tier}. Runs on the provider keys this account adds itself.
 
 The link is single-use and time-limited by Supabase's OTP expiry setting; if
 it goes stale before they click it, re-run this same command to mint a new
@@ -155,7 +152,7 @@ if (command === "create") await create(opts);
 else if (command === "revoke") await revoke(opts);
 else {
   console.error(
-    'Usage:\n  pilot-account.mjs create --email <email> --agency "<name>" [--contact "<name>"] [--days 14] [--credits 200] [--tier pro]\n  pilot-account.mjs revoke --email <email>',
+    'Usage:\n  pilot-account.mjs create --email <email> --agency "<name>" [--contact "<name>"] [--tier pro]\n  pilot-account.mjs revoke --email <email>',
   );
   process.exit(1);
 }

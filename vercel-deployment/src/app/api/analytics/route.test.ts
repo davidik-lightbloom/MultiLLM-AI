@@ -35,7 +35,7 @@ describe("GET /api/analytics", () => {
     mocks.getAuthenticatedUserId.mockResolvedValue("member-1");
     mocks.getTeamContext.mockResolvedValue({ tenantId: "owner-1", role: "member" });
     mocks.getQueries.mockResolvedValue([]);
-    mocks.getQueryStats.mockResolvedValue({ totalQueries: 0, totalCreditsUsed: 0, avgLatency: 0, totalCarbonSaved: 0 });
+    mocks.getQueryStats.mockResolvedValue({ totalQueries: 0, avgLatency: 0, totalCarbonSaved: 0 });
 
     await GET(getRequest());
 

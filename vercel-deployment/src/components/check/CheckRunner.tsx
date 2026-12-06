@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
-import { useAuth } from "@/components/auth/AuthProvider";
 import CheckReportView from "@/components/check/CheckReportView";
 import { CHECK_LIMITS, parseCheckReport, validateCheckInput, type CheckReport } from "@/lib/check";
 
@@ -15,7 +14,6 @@ interface SourceBox {
 const FIELD = "w-full rounded-lg border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-700 placeholder:text-ink-400";
 
 export default function CheckRunner() {
-  const { user, refreshUser } = useAuth();
   const [draft, setDraft] = useState("");
   const [sources, setSources] = useState<SourceBox[]>([]);
   const [nextKey, setNextKey] = useState(1);
@@ -58,8 +56,6 @@ export default function CheckRunner() {
       const parsed = parseCheckReport(data);
       if (!parsed) throw new Error("The check came back in an unexpected form. Please try again.");
       setReport(parsed);
-      // The check spent a credit; refresh the header's credits meter.
-      if (user) void refreshUser().catch(() => {});
     } catch (err) {
       setError((err as Error).message);
     } finally {

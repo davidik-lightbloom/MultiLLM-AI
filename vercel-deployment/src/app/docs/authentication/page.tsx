@@ -37,16 +37,17 @@ export default function AuthenticationDocs() {
 
       <h2 id="billing">What a key is billed to</h2>
       <p>
-        Every request spends one credit from the account that owns the key. For a team, that is the team owner,
-        whoever on the team created the key. The key&apos;s tier sets its per-minute rate limit; see{" "}
+        MultiLLM does not bill per request. Every request runs on the provider keys stored on the account that owns
+        the key (for a team, the team owner), so the model providers bill that account directly. An account with no
+        provider keys gets <code>402</code> <code>NO_PROVIDER_KEYS</code>. The key&apos;s tier sets its per-minute rate limit; see{" "}
         <Link href="/docs/errors#limits">Errors &amp; limits</Link>.
       </p>
 
       <h2 id="invalid">A wrong or revoked key is not a 401</h2>
       <p>
         If the bearer token is not a valid, active <code>mllm_</code> key, the request is <strong>treated as
-        anonymous</strong> instead of being rejected. You get the anonymous limits (3 requests a minute), nothing is
-        deducted from your credits and nothing appears in your history. If an integration suddenly hits{" "}
+        anonymous</strong> instead of being rejected. You get the anonymous limits (3 requests a minute), and with no provider keys of its own an anonymous
+        request gets <code>402</code> <code>NO_PROVIDER_KEYS</code>; nothing appears in your history. If an integration suddenly hits{" "}
         <code>429</code> at low volume, check the key first.
       </p>
 

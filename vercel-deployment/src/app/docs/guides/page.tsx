@@ -3,7 +3,7 @@ import { CLIENT_PROJECT_LIMITS, TEAM_SEAT_LIMITS } from "@/lib/planLimits";
 
 export const metadata = {
   title: "Guides",
-  description: "Fast vs Deep mode, privacy redaction, local-only mode, client projects, teams and common questions.",
+  description: "Fast vs Deep mode, privacy redaction, client projects, teams and common questions.",
 };
 
 function limit(n: number): string {
@@ -18,9 +18,9 @@ export default function GuidesDocs() {
       <h2 id="modes">Fast vs Deep</h2>
       <p>
         <strong>Fast</strong> is the default: a small ensemble (4 models unless you set <code>bot_count</code>) for
-        quick, cost-conscious answers. <strong>Deep</strong> raises the ensemble to as many as 8 models and, on Pro
+        quicker answers that make fewer provider calls. <strong>Deep</strong> raises the ensemble to as many as 8 models and, on Pro
         and Enterprise, also runs a Deep Review that cross-checks the final answer and returns a confidence score in{" "}
-        <code>deep_review_confidence</code>. Deep takes longer and uses the same single credit.
+        <code>deep_review_confidence</code>. Deep takes longer and makes more provider calls, which your providers bill to you.
       </p>
       <ul>
         <li>
@@ -49,21 +49,6 @@ export default function GuidesDocs() {
         reach the models.
       </p>
 
-      <h2 id="local-only">Local-only mode</h2>
-      <p>
-        With <code>&quot;local_only&quot;: true</code>, nothing is sent to an outside provider. The answer comes from
-        MultiLLM&apos;s own small model running on its servers, with at most 2 bots, and any provider keys on your
-        account are not used.
-      </p>
-      <ul>
-        <li>
-          Choose it when the prompt must not leave MultiLLM&apos;s infrastructure. The model is far smaller than the
-          hosted frontier models, so expect shorter, simpler answers.
-        </li>
-        <li>You can save it as an account default in Dashboard → Settings; a request flag turns it on for one call.</li>
-        <li>It still costs one credit, and it is not affected by the overall daily provider budget.</li>
-      </ul>
-
       <h2 id="projects">Client projects</h2>
       <p>
         Agencies can keep each client&apos;s usage apart. Create projects in{" "}
@@ -84,7 +69,7 @@ export default function GuidesDocs() {
       <h2 id="teams">Teams</h2>
       <p>
         Invite colleagues from <Link href="/dashboard/team">Dashboard → Team</Link>. Everyone on a team shares the
-        owner&apos;s plan, credits and projects.
+        owner&apos;s plan, provider keys and projects.
       </p>
       <ul>
         <li>
@@ -97,8 +82,8 @@ export default function GuidesDocs() {
           <strong>members</strong> can run queries and see the team&apos;s projects.
         </li>
         <li>
-          A member&apos;s queries spend the <em>owner&apos;s</em> credits, and each query records who asked. API keys
-          always bill the owner.
+          A member&apos;s queries run on the <em>owner&apos;s</em> provider keys, and each query records who asked.
+          API keys always use the owner&apos;s provider keys.
         </li>
         <li>Invitations expire after 7 days. A member can leave a team at any time.</li>
       </ul>
@@ -155,8 +140,8 @@ export default function GuidesDocs() {
       <p>
         Prompts are forwarded to the model providers that answer them and are subject to those providers&apos; own
         terms; with privacy redaction on, sensitive-looking patterns are masked first. For signed-in and API-key
-        requests, the prompt and answer are also saved to your account&apos;s history. Use local-only mode when a
-        prompt must stay on MultiLLM&apos;s servers.
+        requests, the prompt and answer are also saved to your account&apos;s history. Only the providers whose keys you
+        have added receive it, and <code>providers_only</code> narrows that further per request.
       </p>
 
       <h3>How do I get help?</h3>

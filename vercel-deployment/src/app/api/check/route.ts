@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getProfile, consumeCredits, getApiKeys, getTodayProviderSpendUsd, recordQueryError } from "@/lib/supabase/services";
+import { getProfile, getApiKeys, recordQueryError } from "@/lib/supabase/services";
 import { authenticateApiKey } from "@/lib/apiKeyAuth";
 import { getAuthenticatedUserId } from "@/lib/supabase/serverAuth";
 import { getTeamContext } from "@/lib/supabase/team";
 import { checkRateLimit, getClientIp, type Tier } from "@/lib/rateLimiter";
-import { evaluateSpendCap, getDailySpendCapUsd } from "@/lib/spendCap";
 import { BackendNotConfiguredError } from "@/lib/backendConfig";
-import { paidMayUsePool, resolveKeyPolicy, type KeyPolicy } from "@/lib/providerSource";
-import { consumePoolAllowance } from "@/lib/poolCap";
 import { loadUserProviderKeys } from "@/lib/userProviderKeys";
 import { validateCheckInput } from "@/lib/check";
 
@@ -15,15 +12,15 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Check mode: paste a draft (and, optionally, the sources it relies on) and get
-// it verified claim by claim. One request is one credit and one pool query, like
-// /api/query, but it makes fewer provider calls (1 to pull out the claims plus
-// 2-3 verifiers, against 5 or more for a Fast council), which is the point.
+// it verified claim by claim. Like /api/query it runs only on the caller's own
+// provider keys (BYOK), and it makes fewer provider calls (1 to pull out the
+// claims plus 2-3 verifiers, against 5 or more for a Fast council).
 //
 // Nothing about a check is saved: no row in `queries`, no cache entry. The draft
 // is the customer's work product, so it passes through and is gone.
 //
-// Auth, rate limits, plan checks, key policy and pool caps follow /api/query
-// step for step; see that route for the reasoning behind each.
+// Auth, rate limits, account checks and the BYOK key requirement follow
+// /api/query step for step; see that route for the reasoning behind each.
 
 const PYTHON_ENSEMBLE_URL = process.env.PYTHON_ENSEMBLE_INTERNAL_URL || "http://localhost:8000";
 
@@ -57,63 +54,15 @@ async function handlePost(req: NextRequest) {
   }
 
   if (profile && profile.is_active === false) return jsonError(403, "This account has been deactivated.", "ACCOUNT_DEACTIVATED", requestId);
-  if (profile?.plan_expires_at && new Date(profile.plan_expires_at) < new Date()) {
-    return jsonError(402, "Your plan has expired. Contact us to renew.", "PLAN_EXPIRED", requestId);
-  }
 
-  // Key source: own keys only for paid accounts, the capped pool otherwise.
+  // BYOK: a check always runs on the caller's own provider keys.
   const ownKeyRows = userId ? await getApiKeys(userId) : [];
   const hasOwnKeys = ownKeyRows.length > 0;
-  let keyPolicy: KeyPolicy = resolveKeyPolicy({
-    plan: profile?.plan,
-    planExpiresAt: profile?.plan_expires_at,
-    paidMayUsePool: paidMayUsePool(),
-  }).keyPolicy;
-  if (keyPolicy === "byok_only" && !hasOwnKeys) {
-    return jsonError(
-      400,
-      "Your plan runs on your own provider keys. Add at least one in Dashboard, API keys, then try again.",
-      "PROVIDER_KEY_REQUIRED",
-      requestId,
-    );
-  }
-  if (keyPolicy === "pool_fallback") {
-    const pool = await consumePoolAllowance(userId ? `user:${userId}` : `ip:${getClientIp(req)}`);
-    if (!pool.allowed) {
-      if (hasOwnKeys) {
-        keyPolicy = "byok_only";
-      } else {
-        const isGlobal = pool.reason === "pool_global_daily_cap";
-        return jsonError(
-          isGlobal ? 503 : 429,
-          isGlobal
-            ? "The shared free pool is used up for today. Add your own provider key to keep going, or try again tomorrow."
-            : "You have used today's share of the free pool. Add your own provider key to keep going, or try again tomorrow.",
-          pool.reason,
-          requestId,
-          { "Retry-After": String(pool.retryAfterSeconds) },
-        );
-      }
-    }
-  }
-
-  if (userId && profile) {
-    const consumption = await consumeCredits(userId, 1, profile);
-    if (!consumption.success) return jsonError(402, "Out of credits. Upgrade your plan to continue.", "OUT_OF_CREDITS", requestId);
-  }
-
-  const dailySpendCapUsd = getDailySpendCapUsd();
-  if (dailySpendCapUsd !== null) {
-    const spend = evaluateSpendCap(await getTodayProviderSpendUsd(), dailySpendCapUsd);
-    if (spend.blocked) {
-      return jsonError(
-        503,
-        "MultiLLM is temporarily limited due to high demand. Please try again later.",
-        "SPEND_CAP_REACHED",
-        requestId,
-        { "Retry-After": "300" },
-      );
-    }
+  if (!hasOwnKeys) {
+    const message = userId
+      ? "Your account runs on your own provider keys. Add at least one in Dashboard, Provider Keys, then try again."
+      : "Checks require your own provider keys. Sign up and add at least one provider key.";
+    return jsonError(402, message, "NO_PROVIDER_KEYS", requestId);
   }
 
   const providerKeys = hasOwnKeys ? await loadUserProviderKeys(userId, ownKeyRows) : null;
@@ -134,7 +83,7 @@ async function handlePost(req: NextRequest) {
         ...(value.verifiers ? { verifiers: value.verifiers } : {}),
         ...(value.privacyRedaction !== undefined ? { privacy_redaction: value.privacyRedaction } : {}),
         ...(providerKeys ? { provider_keys: providerKeys } : {}),
-        key_policy: keyPolicy,
+        key_policy: "byok_only",
       }),
       signal: AbortSignal.timeout(58000),
     });
@@ -160,7 +109,7 @@ async function handlePost(req: NextRequest) {
   if (apiKeyAuth) await apiKeyAuth.recordUsage();
 
   return NextResponse.json(
-    { ...result, provider_source: keyPolicy === "byok_only" ? "own_keys" : hasOwnKeys ? "own_keys_then_pool" : "pool", request_id: requestId },
+    { ...result, provider_source: "own_keys", request_id: requestId },
     { headers: { "x-request-id": requestId } },
   );
 }

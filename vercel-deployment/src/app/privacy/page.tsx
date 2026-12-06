@@ -40,8 +40,9 @@ export default function PrivacyPage() {
             <Link href="/docs/guides#privacy">the guide</Link>.
           </li>
           <li>
-            <strong>Local-only mode</strong> sends nothing to an outside provider. A small model answers on
-            MultiLLM&apos;s own server, so your prompt still reaches MultiLLM, just not a third-party model company.
+            <strong>Only providers you have keyed.</strong> MultiLLM has no provider accounts of its own, so a prompt
+            goes only to the providers whose keys you have added. You can narrow that per request with{" "}
+            <code>providers_only</code>.
           </li>
           <li>
             <strong>Your own provider keys.</strong> If you add your own keys, they are stored encrypted (AES-GCM) and
@@ -63,7 +64,7 @@ export default function PrivacyPage() {
           kept under the team owner&apos;s account, so it is shared with everyone on that team.
         </p>
         <p>
-          Besides queries, MultiLLM stores your account details (email, display name, plan, credit balance and
+          Besides queries, MultiLLM stores your account details (email, display name, plan and
           preferences), your MultiLLM API keys (only a hash of each, so a key cannot be read back after you create it), your
           client projects and your team membership.
         </p>
@@ -79,12 +80,14 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Sentry</strong> receives error reports from the app so problems can be fixed. It is used for
-            errors only, with performance tracing switched off. Error reports can include technical details such as the
-            page address and a stack trace.
+            errors only, with performance tracing switched off. Before a report is sent, request bodies, cookies,
+            credential headers and URL query strings are removed, and the answer-combining service does not attach the
+            variables from the failing code (which is where your prompt and any provider keys would otherwise be).
+            Reports still include technical details such as the page address and a stack trace, and an error message
+            is text the code wrote, so we cannot promise it never contains anything from a request.
           </li>
           <li>
-            <strong>Resend</strong> sends the few emails MultiLLM sends: a welcome message, a low-credits notice and a
-            plan-expiring reminder. For this it receives your email address and the message.
+            <strong>Resend</strong> sends the few emails MultiLLM sends: a welcome message and team invitations. For this it receives your email address and the message.
           </li>
           <li>
             <strong>Rate limiting</strong> uses your IP address to apply per-minute limits. It is used for that purpose
@@ -94,15 +97,14 @@ export default function PrivacyPage() {
 
         <h2 id="browser">What your browser stores</h2>
         <p>
-          Signing in sets the session cookies that keep you signed in. The home page also remembers your local-only
-          choice in your browser&apos;s local storage if you are not signed in. MultiLLM does not run analytics or
+          Signing in sets the session cookies that keep you signed in. MultiLLM does not run analytics or
           advertising trackers.
         </p>
 
         <h2 id="no-log">Keeping a request out of storage</h2>
         <p>
           Send <code>&quot;no_log&quot;: true</code> with a request (or the header <code>x-multillm-no-log: 1</code>) and
-          that request is not saved to your history, gets no history id, and is not placed in the answer cache. It does
+          that request is not saved to your history, gets no history id. It does
           not change what the model providers receive, or what Vercel logs for the request. Check mode never saves
           what you paste. The services that handle data for MultiLLM are listed on the{" "}
           <Link href="/legal/subprocessors">subprocessors page</Link>, and there is a{" "}

@@ -140,7 +140,7 @@ export default function TestResultsPage() {
             saw. What it hasn&apos;t learned is fluent prose: raw output reads more like word-fragments than
             coherent sentences. That&apos;s an honest consequence of the model&apos;s size and training-data
             scale, not a bug — and we don&apos;t rely on the scorer to catch it: this candidate is only ever
-            generated when Local-only mode is explicitly turned on. It never competes against real provider
+            generated when Local-only mode is turned on, and this deployment does not offer that mode. It never competes against real provider
             answers in the default ensemble.
           </p>
         </div>

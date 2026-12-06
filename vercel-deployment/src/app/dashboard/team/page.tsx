@@ -152,7 +152,7 @@ export default function TeamPage() {
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="mb-8">
             <h1 className="text-3xl font-bold text-slate-900">Team</h1>
             <p className="text-slate-600 mt-1">
-              Share your plan, credits, and client projects with your team. Everyone&apos;s queries are billed against one pooled account.
+              Share your plan, provider keys, and client projects with your team. Everyone&apos;s queries run on the owner&apos;s provider keys.
             </p>
           </motion.div>
 
@@ -172,7 +172,7 @@ export default function TeamPage() {
                   <h2 className="text-xl font-semibold text-slate-900">
                     You&apos;re a {state.role} on {state.roster.find((m) => m.member_id === user?.id) ? "this" : "a"} team
                   </h2>
-                  <p className="text-sm text-slate-500">Your queries are billed against your team owner&apos;s plan and credits.</p>
+                  <p className="text-sm text-slate-500">Your queries are run on your team owner&apos;s plan and provider keys.</p>
                 </div>
               </div>
               <button

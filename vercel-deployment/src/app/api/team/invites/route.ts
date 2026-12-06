@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     const { subject, text } = teamInviteEmail({ inviterName: profile?.name ?? null, role, inviteUrl });
     await sendEmail({ to: email, subject, text });
   } catch (err) {
-    // Best-effort, same as the welcome/low-credits emails elsewhere -- the
+    // Best-effort, same as the welcome email elsewhere -- the
     // invite row (and its link) already exists regardless of whether the
     // notification email actually sent.
     console.warn("Team invite email failed:", err);

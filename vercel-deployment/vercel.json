@@ -23,9 +23,11 @@
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": { "service": "frontend" } }
-  ],
-  "crons": [
-    { "path": "/api/cron/plan-expiring", "schedule": "0 9 * * *" }
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    }
   ]
 }

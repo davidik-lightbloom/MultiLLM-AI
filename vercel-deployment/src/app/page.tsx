@@ -20,6 +20,7 @@ import { consumeEnsembleStream } from "@/lib/consumeSseStream";
 import { parseEnsembleAnalysis, type EnsembleAnalysis } from "@/lib/ensembleAnalysis";
 import { estimateQueryCost, formatCostEstimate } from "@/lib/costEstimator";
 import { parseAvailableProviderFamilies } from "@/lib/promptRouting";
+import { localOnlyAvailable } from "@/lib/features";
 import type { ProviderFamily } from "@/lib/providerPricing";
 
 const quickPrompts = [
@@ -53,7 +54,7 @@ const STAGE_LABELS: Record<string, string> = {
 const LOCAL_ONLY_STORAGE_KEY = "multillm_local_only_mode";
 
 export default function HomePage() {
-  const { user, updatePreferences, refreshUser } = useAuth();
+  const { user, updatePreferences } = useAuth();
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<
     | null
@@ -148,18 +149,22 @@ export default function HomePage() {
   // resolves a team member's write to their team owner's shared tenant
   // settings), or localStorage for an anonymous visitor who has no profile
   // row at all.
+  //
+  // Local-only mode is hidden entirely on deployments without the local model
+  // (see lib/features.ts), so a stale saved preference must not switch it on.
   useEffect(() => {
     if (user) {
-      setLocalOnly(Boolean(user.profile?.local_only_mode));
+      setLocalOnly(localOnlyAvailable() && Boolean(user.profile?.local_only_mode));
       setMode(user.profile?.default_mode === "deep" ? "deep" : "fast");
       return;
     }
     if (typeof window !== "undefined") {
-      setLocalOnly(window.localStorage.getItem(LOCAL_ONLY_STORAGE_KEY) === "1");
+      setLocalOnly(localOnlyAvailable() && window.localStorage.getItem(LOCAL_ONLY_STORAGE_KEY) === "1");
     }
   }, [user]);
 
   const handleLocalOnlyToggle = async (checked: boolean) => {
+    if (!localOnlyAvailable()) return;
     setLocalOnly(checked);
     if (user) {
       try {
@@ -200,7 +205,7 @@ export default function HomePage() {
           prompt: text,
           project_id: selectedProjectId || undefined,
           deep_review: deepReviewAvailable && deepReview,
-          local_only: localOnly,
+          ...(localOnlyAvailable() && localOnly ? { local_only: true } : {}),
           mode,
           stream: true,
         }),
@@ -242,9 +247,6 @@ export default function HomePage() {
       });
 
       queryClient.invalidateQueries({ queryKey: ['user-stats'] });
-      // A query spends a credit; re-read the profile so the header's credits
-      // meter shows the new balance instead of the one from sign-in.
-      if (user) void refreshUser().catch(() => {});
 
     } catch (error) {
       toast.error(`Query failed: ${(error as Error).message}`, { id: toastId });
@@ -351,19 +353,21 @@ export default function HomePage() {
                   ))}
                 </div>
 
-                {/* Feature 4: local-only mode -- available to anyone, not just
-                    logged-in users (an anonymous visitor's choice is kept in
-                    localStorage; see handleLocalOnlyToggle). */}
-                <label className="flex items-center gap-2 text-ink-500">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-ink-300 accent-ink-700"
-                    checked={localOnly}
-                    onChange={(e) => handleLocalOnlyToggle(e.target.checked)}
-                    disabled={isLoading}
-                  />
-                  Local-only mode
-                </label>
+                {/* Feature 4: local-only mode, only on deployments that ship the local
+                    model (lib/features.ts). Anonymous visitors' choice is kept in
+                    localStorage; see handleLocalOnlyToggle. */}
+                {localOnlyAvailable() && (
+                  <label className="flex items-center gap-2 text-ink-500">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-ink-300 accent-ink-700"
+                      checked={localOnly}
+                      onChange={(e) => handleLocalOnlyToggle(e.target.checked)}
+                      disabled={isLoading}
+                    />
+                    Local-only mode
+                  </label>
+                )}
 
                 {projects.length > 0 && (
                   <div className="flex items-center gap-2">
@@ -415,7 +419,7 @@ export default function HomePage() {
             {/* Feature 3: pre-send cost estimate, updates live as the user types */}
             {query.trim() && costLabel && <p className="mt-3 font-mono text-xs text-ink-400">{costLabel}</p>}
 
-            {localOnly && (
+            {localOnlyAvailable() && localOnly && (
               <div className="mt-3 flex flex-col items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
                   <Lock className="h-3 w-3" />

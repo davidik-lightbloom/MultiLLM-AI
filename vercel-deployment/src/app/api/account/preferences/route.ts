@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUserId } from "@/lib/supabase/serverAuth";
 import { updateProfile } from "@/lib/supabase/services";
 import { getTeamContext } from "@/lib/supabase/team";
+import { localOnlyAvailable, LOCAL_ONLY_UNAVAILABLE_MESSAGE } from "@/lib/features";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,6 +45,11 @@ export async function POST(req: NextRequest) {
   if ("local_only_mode" in body) {
     if (typeof body.local_only_mode !== "boolean") {
       return NextResponse.json({ error: "local_only_mode must be a boolean" }, { status: 400 });
+    }
+    // Turning it off is always fine (clears a preference saved earlier); turning
+    // it on is refused where the deployment can't run it.
+    if (body.local_only_mode && !localOnlyAvailable()) {
+      return NextResponse.json({ error: LOCAL_ONLY_UNAVAILABLE_MESSAGE, code: "LOCAL_ONLY_UNAVAILABLE" }, { status: 400 });
     }
     updates.local_only_mode = body.local_only_mode;
   }

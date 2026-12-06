@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   getAuthenticatedUserId: vi.fn(),
   authenticateApiKey: vi.fn(),
   getProfile: vi.fn(),
-  consumeCredits: vi.fn(),
   getApiKeys: vi.fn(),
   getClientProject: vi.fn(),
   incrementApiKeyUsage: vi.fn(),
@@ -16,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   getClientIp: vi.fn(),
   decryptApiKey: vi.fn(),
   insertQuery: vi.fn(),
-  getTodayProviderSpendUsd: vi.fn(),
   recordQueryError: vi.fn(),
   getTeamContext: vi.fn(),
 }));
@@ -29,11 +27,9 @@ vi.mock("@/lib/apiKeyAuth", () => ({
 }));
 vi.mock("@/lib/supabase/services", () => ({
   getProfile: mocks.getProfile,
-  consumeCredits: mocks.consumeCredits,
   getApiKeys: mocks.getApiKeys,
   getClientProject: mocks.getClientProject,
   incrementApiKeyUsage: mocks.incrementApiKeyUsage,
-  getTodayProviderSpendUsd: mocks.getTodayProviderSpendUsd,
   recordQueryError: mocks.recordQueryError,
 }));
 vi.mock("@/lib/supabase/client", () => ({
@@ -60,9 +56,6 @@ const BASE_PROFILE = {
   email: "user@example.com",
   name: "Test User",
   plan: "free" as const,
-  credits: 100,
-  credits_period_start: "2026-01-01T00:00:00Z",
-  plan_expires_at: null as string | null,
   is_active: true,
   local_only_mode: false,
   default_mode: "fast" as const,
@@ -123,19 +116,18 @@ async function readFrames(res: Response) {
 describe("POST /v1/chat/completions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Pool counters and the response cache live in module memory; start clean.
+    // Rate-limit counters live in module memory; start clean.
     __clearKvMemory();
     mocks.authenticateApiKey.mockResolvedValue(null);
     mocks.getAuthenticatedUserId.mockResolvedValue("user-1");
     mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE });
-    mocks.getApiKeys.mockResolvedValue([]);
+    mocks.getApiKeys.mockResolvedValue([{ id: "k1", provider: "groq", encrypted_key: "enc" }]);
+    mocks.decryptApiKey.mockResolvedValue("customer-key");
     mocks.getClientProject.mockResolvedValue(null);
-    mocks.consumeCredits.mockResolvedValue({ success: true, remainingCredits: 99 });
     mocks.getClientIp.mockReturnValue("127.0.0.1");
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, retryAfterSeconds: 0 });
     mocks.insertQuery.mockResolvedValue({ data: null, error: null });
     mocks.getTeamContext.mockImplementation(async (userId: string) => ({ tenantId: userId, role: "owner" }));
-    mocks.getTodayProviderSpendUsd.mockResolvedValue(0);
     mocks.recordQueryError.mockResolvedValue(undefined);
   });
 
@@ -237,8 +229,8 @@ describe("POST /v1/chat/completions", () => {
     expect(sentBody.max_latency_ms).toBe(5000);
   });
 
-  it("answers failures in OpenAI's error shape, keeping status, code and request id (e.g. 402 out of credits)", async () => {
-    mocks.consumeCredits.mockResolvedValue({ success: false });
+  it("answers failures in OpenAI's error shape, keeping status, code and request id (e.g. 402 no provider keys)", async () => {
+    mocks.getApiKeys.mockResolvedValue([]);
     vi.stubGlobal("fetch", vi.fn());
 
     const res = await POST(
@@ -250,7 +242,8 @@ describe("POST /v1/chat/completions", () => {
     // The official SDKs read error.message; a bare string here would show up
     // as a blank error in the caller's app.
     expect(typeof json.error).toBe("object");
-    expect(json.error.message).toMatch(/credits/i);
+    expect(json.error.message).toMatch(/provider key/i);
+    expect(json.error.code).toBe("NO_PROVIDER_KEYS");
     expect(json.error.type).toBe("insufficient_quota");
     expect(json.error.param).toBeNull();
     expect(res.headers.get("x-request-id")).toBe("req-abc");
@@ -270,18 +263,6 @@ describe("POST /v1/chat/completions", () => {
     expect(res.headers.get("Retry-After")).toBe("17");
   });
 
-  it("tells a paid account with no keys to add one, as an invalid_request_error", async () => {
-    mocks.getProfile.mockResolvedValue({ ...BASE_PROFILE, plan: "pro" });
-    vi.stubGlobal("fetch", vi.fn());
-
-    const res = await POST(v1Request({ model: "multillm/fast", messages: [{ role: "user", content: "x" }] }));
-    const json = await res.json();
-
-    expect(res.status).toBe(400);
-    expect(json.error.code).toBe("PROVIDER_KEY_REQUIRED");
-    expect(json.error.type).toBe("invalid_request_error");
-  });
-
   it("allows cross-origin browser calls: CORS headers on success and a 204 preflight", async () => {
     vi.stubGlobal(
       "fetch",
@@ -298,7 +279,7 @@ describe("POST /v1/chat/completions", () => {
     expect(pre.headers.get("access-control-allow-headers")).toMatch(/Authorization/);
   });
 
-  it("reports which key source answered and whether the cache did, under _multillm", async () => {
+  it("reports which key source answered under _multillm", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({ ok: true, json: async () => ENSEMBLE_OK, headers: new Headers() }),
@@ -306,8 +287,8 @@ describe("POST /v1/chat/completions", () => {
 
     const json = await (await POST(v1Request({ model: "multillm/fast", messages: [{ role: "user", content: "src" }] }))).json();
 
-    expect(json._multillm.provider_source).toBe("pool");
-    expect(json._multillm.cache.status).toBe("miss");
+    expect(json._multillm.provider_source).toBe("own_keys");
+    expect(json._multillm).not.toHaveProperty("cache");
   });
 
   it("rejects a request with no messages (empty prompt) with 400", async () => {
@@ -414,8 +395,8 @@ describe("POST /v1/chat/completions", () => {
       expect(json.some((c) => c.choices?.[0]?.finish_reason === "stop")).toBe(false);
     });
 
-    it("passes a pre-stream failure (402 out of credits) through as a normal JSON error", async () => {
-      mocks.consumeCredits.mockResolvedValue({ success: false });
+    it("passes a pre-stream failure (402 no provider keys) through as a normal JSON error", async () => {
+      mocks.getApiKeys.mockResolvedValue([]);
       vi.stubGlobal("fetch", vi.fn());
 
       const res = await POST(streamReq());

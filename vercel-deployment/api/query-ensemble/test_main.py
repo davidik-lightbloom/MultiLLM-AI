@@ -125,13 +125,13 @@ def test_byok_only_never_loads_platform_keys(monkeypatch):
     assert [_family(p) for p in stack] == ["mistral"]
 
 
-def test_byok_only_request_without_keys_is_a_400_not_a_platform_answer(monkeypatch):
+def test_byok_only_request_without_keys_is_a_402_not_a_platform_answer(monkeypatch):
     _platform_env(monkeypatch)
     request = main.QueryRequest(prompt="hello", key_policy="byok_only")
     with pytest.raises(main.HTTPException) as exc:
         main._resolve_request_providers(request)
-    assert exc.value.status_code == 400
-    assert "PROVIDER_KEY_REQUIRED" in exc.value.detail
+    assert exc.value.status_code == 402
+    assert "No provider API keys" in exc.value.detail
 
 
 def test_byok_only_request_uses_just_the_callers_keys(monkeypatch):

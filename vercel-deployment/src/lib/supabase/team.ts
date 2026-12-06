@@ -8,7 +8,7 @@ type TeamInviteRow = Database["public"]["Tables"]["team_invites"]["Row"];
 export type TeamRole = "owner" | "admin" | "member";
 
 export interface TeamContext {
-  // The tenant whose plan/credits/client_projects/BYO keys this request
+  // The tenant whose plan/client_projects/BYO keys this request
   // should operate against -- the signed-in user's own id for an owner (or
   // anyone not on a team), the team owner's id for a member/admin.
   tenantId: string;
@@ -34,7 +34,7 @@ export function hashInviteToken(token: string): string {
 }
 
 /**
- * Resolves which tenant (plan/credits/resources) a signed-in user's request
+ * Resolves which tenant (plan/resources) a signed-in user's request
  * should act against, and what role they hold there. A user can belong to at
  * most one team (schema's UNIQUE(member_id)), so this is always a single
  * lookup -- never recurses or chains through multiple owners.

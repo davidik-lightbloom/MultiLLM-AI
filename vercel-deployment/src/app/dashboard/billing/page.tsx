@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CreditCard, Calendar, ExternalLink, Crown, Zap, AlertCircle } from "lucide-react";
+import Link from "next/link";
+import { CreditCard, Calendar, ExternalLink, Crown, Zap } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -21,7 +22,6 @@ interface SubscriptionRow {
   plan: "free" | "pro" | "enterprise";
   status: "active" | "canceled" | "past_due" | "trialing";
   current_period_end: string | null;
-  credits_included: number;
 }
 
 export default function BillingPage() {
@@ -40,7 +40,7 @@ export default function BillingPage() {
       const supabase = getSupabase();
       const { data } = await supabase
         .from("subscriptions")
-        .select("plan, status, current_period_end, credits_included")
+        .select("plan, status, current_period_end")
         .eq("user_id", userId)
         .single();
       setSubscription((data as SubscriptionRow) || null);
@@ -79,8 +79,6 @@ export default function BillingPage() {
   };
 
   const currentPlan = subscription?.plan || user?.profile?.plan || "free";
-  const credits = user?.profile?.credits ?? 0;
-  const planLimit = SUBSCRIPTION_TIERS.find((t) => t.id === currentPlan)?.queriesPerMonth ?? 100;
 
   return (
     <ProtectedRoute>
@@ -96,7 +94,7 @@ export default function BillingPage() {
           >
             <div>
               <h1 className="text-3xl font-bold text-slate-900">Billing & Subscription</h1>
-              <p className="text-slate-600 mt-1">Manage your subscription, payment methods, and usage</p>
+              <p className="text-slate-600 mt-1">Manage your plan. Model usage is billed by your own providers.</p>
             </div>
           </motion.div>
 
@@ -157,22 +155,16 @@ export default function BillingPage() {
               >
                 <h2 className="text-xl font-semibold text-slate-900 mb-6 flex items-center gap-2">
                   <Zap className="w-5 h-5 text-ink-600" />
-                  Usage This Month
+                  Provider usage
                 </h2>
 
-                <div className="text-center py-4">
-                  <AlertCircle className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
-                  <p className="text-slate-600 mb-4">{planLimit.toLocaleString()} queries / month</p>
-                  <div className="w-full bg-slate-200 rounded-full h-2">
-                    <div
-                      className="bg-ink-600 h-2 rounded-full"
-                      style={{ width: `${Math.min((credits / planLimit) * 100, 100)}%` }}
-                    />
-                  </div>
-                  <p className="text-sm text-slate-500 mt-2">
-                    {credits.toLocaleString()} / {planLimit.toLocaleString()} credits remaining
-                  </p>
-                </div>
+                <p className="text-slate-600 text-sm">
+                  MultiLLM runs on your own provider keys, so there are no credits to run out of. Each query is billed
+                  by the provider whose key it used; check your usage in their dashboards.
+                </p>
+                <Link href="/dashboard/api-keys" className="mt-4 inline-block text-sm font-medium text-ink-600 hover:text-ink-700">
+                  Manage provider keys
+                </Link>
               </motion.div>
             </motion.div>
 

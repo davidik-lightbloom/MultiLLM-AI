@@ -2,10 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/client";
 import {
   getProfile,
-  consumeCredits,
   getApiKeys,
   getClientProject,
-  getTodayProviderSpendUsd,
   recordQueryError,
 } from "@/lib/supabase/services";
 import { authenticateApiKey } from "@/lib/apiKeyAuth";
@@ -13,13 +11,9 @@ import { getAuthenticatedUserId } from "@/lib/supabase/serverAuth";
 import { getTeamContext } from "@/lib/supabase/team";
 import { checkRateLimit, getClientIp, type Tier } from "@/lib/rateLimiter";
 import { loadUserProviderKeys } from "@/lib/userProviderKeys";
-import { evaluateSpendCap, getDailySpendCapUsd } from "@/lib/spendCap";
 import { BackendNotConfiguredError } from "@/lib/backendConfig";
 import { estimateQueryCostUsd } from "@/lib/providerCost";
-import { maybeSendLowCreditsEmail } from "@/lib/lifecycleEmails";
-import { paidMayUsePool, resolveKeyPolicy, type KeyPolicy } from "@/lib/providerSource";
-import { consumePoolAllowance } from "@/lib/poolCap";
-import { buildCacheKey, cacheTtlSeconds, getCachedResult, isCacheable, putCachedResult } from "@/lib/responseCache";
+import { localOnlyAvailable, LOCAL_ONLY_UNAVAILABLE_MESSAGE } from "@/lib/features";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -110,23 +104,6 @@ async function callPythonEnsemble(
   }
 }
 
-// A deployment with no database behind it must say so, in JSON, to an API
-// caller -- not return an empty 500. (BackendNotConfiguredError is thrown by
-// the Supabase client on first use; see lib/backendConfig.ts.)
-export async function POST(req: NextRequest) {
-  try {
-    return await handlePost(req);
-  } catch (err) {
-    if (err instanceof BackendNotConfiguredError) {
-      return NextResponse.json(
-        { error: "This deployment has no backend configured.", code: "BACKEND_NOT_CONFIGURED" },
-        { status: 503, headers: { "Retry-After": "300" } },
-      );
-    }
-    throw err;
-  }
-}
-
 // Feature 2 (streaming synthesis): same request as callPythonEnsemble, but to
 // the SSE-emitting sibling route, with a longer timeout -- the user is
 // actively watching tokens arrive, so a slow-but-progressing stream
@@ -163,6 +140,23 @@ async function streamPythonEnsemble(
   }
 }
 
+// A deployment with no database behind it must say so, in JSON, to an API
+// caller -- not return an empty 500. (BackendNotConfiguredError is thrown by
+// the Supabase client on first use; see lib/backendConfig.ts.)
+export async function POST(req: NextRequest) {
+  try {
+    return await handlePost(req);
+  } catch (err) {
+    if (err instanceof BackendNotConfiguredError) {
+      return NextResponse.json(
+        { error: "This deployment has no backend configured.", code: "BACKEND_NOT_CONFIGURED" },
+        { status: 503, headers: { "Retry-After": "300" } },
+      );
+    }
+    throw err;
+  }
+}
+
 async function handlePost(req: NextRequest) {
   const requestId = req.headers.get("x-request-id") || crypto.randomUUID();
   let prompt = "";
@@ -172,8 +166,7 @@ async function handlePost(req: NextRequest) {
   let requestedStream = false;
   let requestedLocalOnly = false;
   let requestedMode: "fast" | "deep" | null = null;
-  let requestedNoCache = false;
-  // No-logging mode: this request leaves no trace in history or the cache.
+  // No-logging mode: this request leaves no trace in history.
   // Either the body flag or the header (the header is for OpenAI-SDK callers,
   // who can set default headers but not extra body fields).
   let noLog = req.headers.get("x-multillm-no-log") === "1";
@@ -184,7 +177,7 @@ async function handlePost(req: NextRequest) {
   const apiKeyAuth = await authenticateApiKey(req);
   const sessionUserId = apiKeyAuth ? null : await getAuthenticatedUserId();
   // A session user on a team resolves to their team owner's tenant for
-  // billing/credits/BYO-keys/project-ownership purposes -- actorId (the real
+  // plan/BYO-keys/project-ownership purposes -- actorId (the real
   // signed-in person) is kept separately only to tag queries.actor_id for
   // "asked by Jane" attribution. An API-key call has no team concept of its
   // own: the key's owner (apiKeyAuth.userId) already *is* the tenant.
@@ -204,7 +197,6 @@ async function handlePost(req: NextRequest) {
     requestedDeepReview = body?.deep_review === true;
     requestedStream = body?.stream === true;
     requestedLocalOnly = body?.local_only === true;
-    requestedNoCache = body?.cache === false;
     if (body?.no_log === true) noLog = true;
     // A no-log request is never saved, so it has no history id either.
     if (noLog) queryId = null;
@@ -248,7 +240,7 @@ async function handlePost(req: NextRequest) {
   const profile = userId ? await getProfile(userId) : null;
 
   // Anonymous callers (no account, no key) have no profile and fall to the
-  // free tier's limits; Deep Review stays a paid-plan feature for them too.
+  // free tier's rate limits and can only run local_only; Deep Review stays a paid-plan feature for them too.
   const tier: Tier = (apiKeyAuth?.tier as Tier) || (profile?.plan as Tier) || "free";
   // Phase 1 of the adaptive-hierarchy roadmap: Fast vs Deep mode. Same
   // per-request-override-then-profile-fallback pattern as local_only below.
@@ -261,7 +253,16 @@ async function handlePost(req: NextRequest) {
   // anonymous visitor, who has no profile row, still use it from
   // localStorage), falling back to the logged-in user's saved preference so
   // it stays on across sessions/devices without the client re-sending it.
-  const localOnly = requestedLocalOnly || profile?.local_only_mode === true;
+  // Only honoured where the deployment can run it (see src/lib/features.ts); a
+  // saved profile preference from before that is quietly ignored, while an
+  // explicit per-request ask is refused so the caller isn't left guessing.
+  if (requestedLocalOnly && !localOnlyAvailable()) {
+    return NextResponse.json(
+      { error: LOCAL_ONLY_UNAVAILABLE_MESSAGE, code: "LOCAL_ONLY_UNAVAILABLE", request_id: requestId },
+      { status: 400, headers: { "x-request-id": requestId } }
+    );
+  }
+  const localOnly = localOnlyAvailable() && (requestedLocalOnly || profile?.local_only_mode === true);
   const identityKey = apiKeyAuth
     ? `key:${apiKeyAuth.keyId}`
     : userId
@@ -279,163 +280,42 @@ async function handlePost(req: NextRequest) {
     );
   }
 
-  // profiles.is_active and .plan_expires_at exist in the schema (and are
-  // already enforced for platform API keys via getPlatformApiKeyByHash's own
-  // is_active filter) but were never actually checked on this, the session
-  // path -- a deactivated or expired account could still query normally.
-  // This is what makes revoking a demo/trial account (see scripts/
-  // demo-account.mjs) actually take effect rather than being cosmetic.
+  // A deactivated account (see scripts/demo-account.mjs) must stop working
+  // on the session path too, not only for platform API keys.
   if (profile && profile.is_active === false) {
     return NextResponse.json({ error: "This account has been deactivated." }, { status: 403 });
   }
-  if (profile?.plan_expires_at && new Date(profile.plan_expires_at) < new Date()) {
-    return NextResponse.json(
-      { error: "Your plan has expired. Contact us to renew." },
-      { status: 402 }
-    );
-  }
 
-  // Provider source. Paid accounts run on their OWN provider keys only (the
-  // platform keys are never loaded for them); anonymous, free and trial/pilot
-  // traffic uses the capped platform pool, their own keys first if they added
-  // any. See lib/providerSource.ts. Local-only mode calls no remote provider,
-  // so none of this applies to it.
+  // BYOK MODE: Every non-local request requires the user to have their own
+  // provider keys. There is no platform pool, no credits, no spend cap.
+  // localOnly mode calls no remote provider, so it works without keys.
   const ownKeyRows = !localOnly && userId ? await getApiKeys(userId) : [];
   const hasOwnKeys = ownKeyRows.length > 0;
-  let keyPolicy: KeyPolicy = resolveKeyPolicy({
-    plan: profile?.plan,
-    planExpiresAt: profile?.plan_expires_at,
-    paidMayUsePool: paidMayUsePool(),
-  }).keyPolicy;
-  if (!localOnly && keyPolicy === "byok_only" && !hasOwnKeys) {
+
+  if (!localOnly && !hasOwnKeys) {
+    // User needs to add at least one provider key
+    const message = userId
+      ? "Your account runs on your own provider keys. Add at least one in Dashboard → Provider Keys, then try again."
+      : localOnlyAvailable()
+        ? "Anonymous queries require your own provider keys. Sign up and add at least one provider key, or use local_only mode."
+        : "Anonymous queries require your own provider keys. Sign up and add at least one provider key.";
     return NextResponse.json(
       {
-        error: "Your plan runs on your own provider keys. Add at least one in Dashboard, API keys, then try again.",
-        code: "PROVIDER_KEY_REQUIRED",
+        error: message,
+        code: "NO_PROVIDER_KEYS",
         request_id: requestId,
       },
-      { status: 400, headers: { "x-request-id": requestId } },
+      { status: 402, headers: { "x-request-id": requestId } }
     );
-  }
-
-  // Response cache: only a request served entirely from the pool is cacheable
-  // (no own keys, no streaming, no Deep Review, not local-only, and the caller
-  // has not sent cache:false). A hit costs no credit and no pool allowance.
-  const cacheTtl = cacheTtlSeconds();
-  const cacheable =
-    !localOnly &&
-    !requestedStream &&
-    !deepReviewAllowed &&
-    keyPolicy === "pool_fallback" &&
-    !hasOwnKeys &&
-    !requestedNoCache &&
-    !noLog &&
-    cacheTtl > 0;
-  const cacheScope = userId ? `user:${userId}` : `ip:${getClientIp(req)}`;
-  const cacheKey = cacheable
-    ? buildCacheKey({
-        scope: cacheScope,
-        prompt,
-        mode,
-        botCount: typeof options.bot_count === "number" ? options.bot_count : undefined,
-        topK: typeof options.top_k === "number" ? options.top_k : undefined,
-        providersOnly: options.providers_only,
-        privacyRedaction: typeof options.privacy_redaction === "boolean" ? options.privacy_redaction : undefined,
-      })
-    : null;
-  const cacheHit = cacheKey ? await getCachedResult(cacheKey) : null;
-  const cacheStatus: "hit" | "miss" | "bypass" = cacheHit ? "hit" : cacheKey ? "miss" : "bypass";
-
-  // The pool is capped per account and globally. Spent before credits so a
-  // capped request is not charged. An account with its own keys that hits a
-  // cap carries on from those keys alone instead of being refused.
-  if (!cacheHit && !localOnly && keyPolicy === "pool_fallback") {
-    const pool = await consumePoolAllowance(userId ? `user:${userId}` : `ip:${getClientIp(req)}`);
-    if (!pool.allowed) {
-      if (hasOwnKeys) {
-        keyPolicy = "byok_only";
-      } else {
-        const isGlobal = pool.reason === "pool_global_daily_cap";
-        return NextResponse.json(
-          {
-            error: isGlobal
-              ? "The shared free pool is used up for today. Add your own provider key to keep going, or try again tomorrow."
-              : "You have used today's share of the free pool. Add your own provider key to keep going, or try again tomorrow.",
-            code: pool.reason,
-            request_id: requestId,
-          },
-          {
-            status: isGlobal ? 503 : 429,
-            headers: { "Retry-After": String(pool.retryAfterSeconds), "x-request-id": requestId },
-          },
-        );
-      }
-    }
-  }
-
-  // Atomic check-and-decrement: closes a real race in the old flow (a
-  // separate read-then-write decrementCredits() call after the fact) where
-  // two concurrent requests could both pass a stale "credits > 0" read and
-  // both decrement, going negative. Doing this up front -- rather than only
-  // after a successful ensemble call -- means a request that fails
-  // downstream (e.g. the 503 below) still spends the credit; that's a
-  // deliberate trade-off for closing the race, not an oversight.
-  if (!cacheHit && userId && profile) {
-    const consumption = await consumeCredits(userId, 1, profile);
-    if (!consumption.success) {
-      return NextResponse.json(
-        { error: "Out of credits. Upgrade your plan to continue." },
-        { status: 402 }
-      );
-    }
-    // Fire-and-forget: a lifecycle email should never block or fail the
-    // query itself. No-ops unless this just dropped below 10% of the plan's
-    // allowance, and is deduped per credit period (see tryClaimLifecycleEmail).
-    maybeSendLowCreditsEmail(profile, consumption.remainingCredits).catch((err) =>
-      console.warn("Low-credits email failed:", err)
-    );
-  }
-
-  // Global daily spend cap: once today's estimated provider cost (across
-  // every account combined) reaches the cap, stop calling paid providers
-  // entirely rather than let individual accounts keep spending past it.
-  // Checked after credits (a capped-out request still cost the user a
-  // credit, same trade-off as the downstream-failure case above) but before
-  // any provider is actually called. Doesn't apply to local-only mode at
-  // all -- it makes zero paid-provider calls, so it can't contribute to (or
-  // be blocked by) a cap that exists purely to bound paid-provider spend.
-  const dailySpendCapUsd = getDailySpendCapUsd();
-  if (!cacheHit && !localOnly && dailySpendCapUsd !== null) {
-    const todaySpendUsd = await getTodayProviderSpendUsd();
-    const spendCap = evaluateSpendCap(todaySpendUsd, dailySpendCapUsd);
-    if (spendCap.warn && !spendCap.blocked) {
-      console.warn(
-        `ALERT: daily provider spend at $${todaySpendUsd.toFixed(2)} of $${dailySpendCapUsd.toFixed(2)} cap (>=80%).`
-      );
-    }
-    if (spendCap.blocked) {
-      console.warn(
-        `Daily provider spend cap reached ($${todaySpendUsd.toFixed(2)} of $${dailySpendCapUsd.toFixed(2)}) -- refusing to call paid providers.`
-      );
-      return NextResponse.json(
-        {
-          error: "MultiLLM is temporarily limited due to high demand. Please try again later.",
-          code: "SPEND_CAP_REACHED",
-          request_id: requestId,
-        },
-        { status: 503, headers: { "Retry-After": "300", "x-request-id": requestId } }
-      );
-    }
   }
 
   // BYO provider keys: if the user has connected their own (encrypted at
   // rest, decrypted only here, server-side, for this one request), run
-  // their query against those instead of the platform's keys, falling back
-  // to the platform's per-provider when they haven't connected one. Skipped
+  // their query against those instead of the platform's keys. Skipped
   // entirely for local-only mode -- nothing would use them, so there's no
   // reason to decrypt a user's keys on a request that won't call any
   // remote provider.
-  const userProviderKeys = !cacheHit && hasOwnKeys ? await loadUserProviderKeys(userId, ownKeyRows) : null;
+  const userProviderKeys = !localOnly && hasOwnKeys ? await loadUserProviderKeys(userId, ownKeyRows) : null;
   if (userProviderKeys) {
     options = { ...options, provider_keys: userProviderKeys };
   }
@@ -443,14 +323,11 @@ async function handlePost(req: NextRequest) {
     options = { ...options, deep_review: true };
   }
   if (localOnly) {
-    options = { ...options, local_only: true };
+    options = { ...options, local_only: true, key_policy: "byok_only" };
+  } else {
+    // BYOK mode: user's own keys only, never platform pool
+    options = { ...options, mode, key_policy: "byok_only" };
   }
-  // mode itself is forwarded unconditionally, unlike deep_review above --
-  // bot_count is already a fully client-controlled, ungated field today, so
-  // deep mode's bot_count bump riding along with it is no new exposure.
-  // Deep Review's extra paid-tier call stays gated by deepReviewAllowed
-  // above regardless of what mode is set to.
-  options = { ...options, mode, key_policy: keyPolicy };
 
   if (requestedStream) {
     return handleStreamingQuery({ prompt, options, requestId, queryId, userId, actorId, projectId, apiKeyAuth });
@@ -461,9 +338,7 @@ async function handlePost(req: NextRequest) {
   // looks real is worse than a clear, retryable error -- the caller would have
   // no way to tell the difference. (The canned demo client that used to sit
   // behind this was deleted along with demo mode.)
-  const ensembleResponse = cacheHit
-    ? { result: cacheHit.result, decision: cacheHit.decision }
-    : await callPythonEnsemble(prompt, options, requestId);
+  const ensembleResponse = await callPythonEnsemble(prompt, options, requestId);
   if (ensembleResponse && "clientError" in ensembleResponse) {
     return clientErrorResponse(ensembleResponse, requestId);
   }
@@ -480,10 +355,6 @@ async function handlePost(req: NextRequest) {
   }
 
   const { result: pythonResult, decision: ensembleDecision } = ensembleResponse;
-  if (cacheKey && !cacheHit && isCacheable(pythonResult)) {
-    // Best-effort and off the response path: a cache failure never fails a query.
-    putCachedResult(cacheKey, pythonResult, ensembleDecision, cacheTtl).catch(() => {});
-  }
 
   const answer: string = pythonResult.answer;
   const metrics: any = {
@@ -567,16 +438,13 @@ async function handlePost(req: NextRequest) {
       // production) can now tell a degraded-but-answered query from a fully
       // healthy one instead of only ever seeing whichever providers survived.
       provider_failures: pythonResult.provider_failures || [],
-      // Which key source served this and whether it came from the cache. A hit
-      // used no provider, no credit and no pool allowance.
-      provider_source: keyPolicy === "byok_only" ? "own_keys" : hasOwnKeys ? "own_keys_then_pool" : "pool",
+      // Which key source served this. In BYOK mode it's always "own_keys".
+      provider_source: localOnly ? "local_only" : "own_keys",
       ...(noLog ? { no_log: true } : {}),
-      cache: { status: cacheStatus, ...(cacheHit ? { age_seconds: cacheHit.ageSeconds } : {}) },
     },
     {
       headers: {
         "x-request-id": requestId,
-        "x-multillm-cache": cacheStatus,
         ...(noLog ? { "x-multillm-no-log": "1" } : {}),
         ...(ensembleDecision ? { "x-multillm-decision": ensembleDecision } : {}),
         ...(savedQueryId ? { "x-multillm-query-id": savedQueryId } : {}),

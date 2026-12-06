@@ -229,10 +229,11 @@ class QueryRequest(BaseModel):
     max_cost_usd: Optional[float] = None
     max_latency_ms: Optional[float] = None
     # Which key sources this request may use. Decided on the Next.js side from
-    # the account (never from the caller's body): "byok_only" for paid
-    # accounts (their own keys only, the platform's are never loaded) or
-    # "pool_fallback" (own keys first, then the platform pool). Plain str with a
-    # normalization at the call site, like `mode`.
+    # the account (never from the caller's body). The Next.js routes always
+    # send "byok_only" (the caller's own keys only, the platform's are never
+    # loaded); "pool_fallback" (own keys first, then env keys) is just the
+    # default for direct local/test calls. Plain str with a normalization at the call site,
+    # like `mode`.
     key_policy: Optional[str] = "pool_fallback"
 
 
@@ -314,14 +315,18 @@ def _resolve_request_providers(request: "QueryRequest"):
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     if request.key_policy == "byok_only":
-        # Never falls back to the shared platform stack below: a paid caller
+        # Never falls back to the shared platform stack: a paid caller
         # without a usable key of their own gets a clear 400, not a quiet
         # answer from (and billed to) the platform.
-        request_providers = build_provider_stack(user_keys=request.provider_keys, key_policy="byok_only")
+        request_providers = build_provider_stack(
+            user_keys=request.provider_keys,
+            key_policy="byok_only",
+            allow_platform_keys=False
+        )
         if not request_providers:
             raise HTTPException(
-                status_code=400,
-                detail="PROVIDER_KEY_REQUIRED: this account uses its own provider keys; add at least one.",
+                status_code=402,
+                detail="No provider API keys configured. Add at least one provider key in the dashboard.",
             )
     else:
         request_providers = providers

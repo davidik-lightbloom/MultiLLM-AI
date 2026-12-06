@@ -42,11 +42,11 @@ export const DOCS_NAV: DocsNavItem[] = [
   {
     href: "/docs/errors",
     title: "Errors & limits",
-    summary: "Status codes, rate limits and how credits are spent.",
+    summary: "Status codes, rate limits and how your own provider keys are used.",
   },
   {
     href: "/docs/guides",
     title: "Guides",
-    summary: "Fast vs Deep, privacy, local-only mode, projects and teams.",
+    summary: "Fast vs Deep, privacy, projects and teams.",
   },
 ];

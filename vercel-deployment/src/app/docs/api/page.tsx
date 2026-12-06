@@ -37,8 +37,7 @@ const fullResponse = `{
   "deep_review_confidence": null,
   "routing": { "category": "general", "confidence": 0, "mode": "fast" },
   "provider_failures": [],
-  "provider_source": "pool",
-  "cache": { "status": "miss" }
+  "provider_source": "own_keys"
 }`;
 
 function Table({ children }: { children: React.ReactNode }) {
@@ -85,12 +84,10 @@ export default function ApiDocs() {
             <tr><td><code>deep_review</code></td><td>boolean</td><td>Cross-check the final answer with one extra model call and return a confidence score. <strong>Pro and Enterprise only</strong>; on other plans it is ignored and no error is returned.</td></tr>
             <tr><td><code>bot_count</code></td><td>integer</td><td>How many models answer in parallel. Clamped to 2–8; the default is 4 (8 in Deep mode when you do not set it).</td></tr>
             <tr><td><code>top_k</code></td><td>integer</td><td>How many knowledge-source passages to retrieve for grounding. Default 6.</td></tr>
-            <tr><td><code>no_log</code></td><td>boolean</td><td>Set <code>true</code> (or send the header <code>x-multillm-no-log: 1</code>) to keep this request out of your saved history and out of the answer cache. The response then has <code>query_id: null</code>. It does not change what the model providers receive or what Vercel logs. See <Link href="/legal/subprocessors">Subprocessors</Link>.</td></tr>
-            <tr><td><code>cache</code></td><td>boolean</td><td>Set <code>false</code> to skip the response cache. The cache only ever applies to non-streaming requests served from the shared free pool (never when your own provider keys are involved), and is private to your account. Default: on.</td></tr>
+            <tr><td><code>no_log</code></td><td>boolean</td><td>Set <code>true</code> (or send the header <code>x-multillm-no-log: 1</code>) to keep this request out of your saved history. The response then has <code>query_id: null</code>. It does not change what the model providers receive or what Vercel logs. See <Link href="/legal/subprocessors">Subprocessors</Link>.</td></tr>
             <tr><td><code>privacy_redaction</code></td><td>boolean</td><td>Mask emails, API keys, card numbers and similar patterns before anything is sent to a model provider. On by default. See <Link href="/docs/guides#privacy">Privacy</Link>.</td></tr>
-            <tr><td><code>local_only</code></td><td>boolean</td><td>Answer with MultiLLM&apos;s own small on-server model and make no calls to outside providers. Uses at most 2 bots. See <Link href="/docs/guides#local-only">Local-only mode</Link>.</td></tr>
             <tr><td><code>project_id</code></td><td>string (UUID)</td><td>Tag the query against one of your <Link href="/docs/guides#projects">client projects</Link>. An ID that does not belong to you, or an inactive project, is ignored and <code>project_id</code> comes back <code>null</code>.</td></tr>
-            <tr><td><code>providers_only</code></td><td>string[]</td><td>Allowlist of provider name fragments (e.g. <code>[&quot;openai&quot;, &quot;gemini&quot;]</code>), matched case-insensitively. Only matching configured providers are queried. If none match, the request fails with <code>400</code> rather than falling back to every provider. Ignored in local-only mode.</td></tr>
+            <tr><td><code>providers_only</code></td><td>string[]</td><td>Allowlist of provider name fragments (e.g. <code>[&quot;openai&quot;, &quot;gemini&quot;]</code>), matched case-insensitively. Only matching configured providers are queried. If none match, the request fails with <code>400</code> rather than falling back to every provider.</td></tr>
             <tr><td><code>max_cost_usd</code></td><td>number</td><td><strong>Accepted but not yet enforced.</strong> Reserved for a per-query cost ceiling; sending it today has no effect on routing.</td></tr>
             <tr><td><code>max_latency_ms</code></td><td>number</td><td><strong>Accepted but not yet enforced.</strong> Reserved for a latency target; sending it today has no effect on routing.</td></tr>
           </tbody>
@@ -121,8 +118,7 @@ export default function ApiDocs() {
             <tr><td><code>deep_review_confidence</code></td><td>Confidence score from Deep Review, or <code>null</code> when Deep Review did not run.</td></tr>
             <tr><td><code>routing</code></td><td><code>category</code> the prompt was classified as, the classifier&apos;s <code>confidence</code>, and the <code>mode</code> used.</td></tr>
             <tr><td><code>provider_failures</code></td><td>One entry per model that failed: <code>provider_name</code>, <code>bot_name</code> and a <code>reason</code> of <code>timeout</code>, <code>rate_limited</code> or <code>error</code>. Empty when everything succeeded. A non-empty list with a normal answer means a partial ensemble.</td></tr>
-            <tr><td><code>provider_source</code></td><td>Where the answering models&apos; keys came from: <code>own_keys</code> (yours only, as on every paid plan), <code>own_keys_then_pool</code>, or <code>pool</code> (the shared, capped free pool used by anonymous, free and trial accounts).</td></tr>
-            <tr><td><code>cache</code></td><td><code>status</code> is <code>hit</code> (answered from the cache: no provider called, no credit spent, <code>age_seconds</code> says how old), <code>miss</code>, or <code>bypass</code> (not eligible, or you sent <code>cache: false</code>). Also in the <code>x-multillm-cache</code> header.</td></tr>
+            <tr><td><code>provider_source</code></td><td>Where the answering models came from: <code>own_keys</code> (the provider keys you stored; the providers bill you).</td></tr>
             <tr><td><code>request_id</code></td><td>Unique ID for this request. Quote it when you contact support.</td></tr>
             <tr><td><code>query_id</code></td><td>The id this query was saved under, or <code>null</code> when it was not saved (anonymous request, or the save failed). Pass it to <Link href="/docs/history">GET /api/queries/&#123;id&#125;</Link> to read back every model&apos;s answer.</td></tr>
             <tr><td><code>project_id</code></td><td>The verified project the query was tagged to, or <code>null</code>.</td></tr>
@@ -147,7 +143,7 @@ export default function ApiDocs() {
       <h2 id="health">Health check</h2>
       <p>
         <code>GET {SITE_URL}/api/query</code> returns the backend status and the list of configured providers. It needs
-        no authentication and spends no credits.
+        no authentication and calls no providers.
       </p>
 
       <h2 id="saved">What is saved</h2>

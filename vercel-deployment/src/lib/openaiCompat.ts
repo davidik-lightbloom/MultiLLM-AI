@@ -1,7 +1,7 @@
 // Shared bits of the OpenAI-compatible API (/v1/*): CORS and the error shape.
 //
 // Why the error shape matters: the official OpenAI SDKs read `error.message`
-// from a failed response, so a body like {"error": "Out of credits."} (a bare
+// from a failed response, so a body like {"error": "No provider keys."} (a bare
 // string, which is what /api/query returns) surfaces as a blank or "undefined"
 // error in the caller's app. /v1 therefore always answers failures in OpenAI's
 // own shape: {"error": {"message", "type", "param", "code"}}.
@@ -18,7 +18,7 @@ export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type, x-request-id, x-multillm-no-log",
-  "Access-Control-Expose-Headers": "x-request-id, x-multillm-decision, x-multillm-cache, Retry-After",
+  "Access-Control-Expose-Headers": "x-request-id, x-multillm-decision, Retry-After",
   "Access-Control-Max-Age": "86400",
 };
 

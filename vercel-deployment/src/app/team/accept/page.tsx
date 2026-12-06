@@ -46,7 +46,7 @@ export default function AcceptTeamInvitePage() {
         }
         setStatus("success");
         // Joining a team changes this session's *effective* profile (the
-        // owner's plan/credits/mode now apply, see AuthProvider.fetchProfile)
+        // owner's plan/keys/mode now apply, see AuthProvider.fetchProfile)
         // -- without re-fetching it here, the header plan badge and every
         // other `user.profile` consumer keeps showing the pre-join solo
         // account until a manual page reload. Found live 2026-11-07: a

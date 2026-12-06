@@ -151,7 +151,7 @@ export default function HistoryDocs() {
           belongs to someone else returns <code>404</code>, the same as one that does not exist, so ids cannot be
           probed.
         </li>
-        <li>Reading history costs no credits.</li>
+        <li>Reading history makes no provider calls.</li>
         <li>
           API keys are rate limited per key on the same per-minute tiers as queries (free {RATE_LIMITS.free}, pro{" "}
           {RATE_LIMITS.pro}, enterprise {RATE_LIMITS.enterprise}). Exceeding it returns <code>429</code> with a{" "}

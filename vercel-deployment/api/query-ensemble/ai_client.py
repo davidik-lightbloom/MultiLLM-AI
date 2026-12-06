@@ -1543,6 +1543,7 @@ def build_provider_stack(
     user_keys: "Dict[str, List[str]] | None" = None,
     local_only: bool = False,
     key_policy: str = "pool_fallback",
+    allow_platform_keys: bool = True,
 ) -> List[ChatProvider]:
     """Build the provider stack, preferring a caller's own keys per-provider.
 
@@ -1607,7 +1608,7 @@ def build_provider_stack(
     byok_only = key_policy == "byok_only"
 
     user_openai_keys = user_keys.get("openai") or user_keys.get("openrouter")
-    platform_openai_keys = [] if byok_only else load_keys_from_env(
+    platform_openai_keys = [] if byok_only or not allow_platform_keys else load_keys_from_env(
         multi_env="OPENAI_API_KEYS",
         single_env="OPENAI_API_KEY",
         file_env="OPENAI_API_KEYS_FILE",
@@ -1641,7 +1642,7 @@ def build_provider_stack(
             openai_model = DEFAULT_OPENROUTER_MODEL if "openrouter.ai" in base_url else DEFAULT_OPENAI_MODEL
         providers.append(OpenAIProvider(api_keys=openai_keys, model=openai_model, base_url=base_url))
 
-    platform_gemini_keys = [] if byok_only or not _pool_allows("gemini") else load_keys_from_env(
+    platform_gemini_keys = [] if byok_only or not _pool_allows("gemini") or not allow_platform_keys else load_keys_from_env(
         multi_env="GEMINI_API_KEYS",
         single_env="GEMINI_API_KEY",
         file_env="GEMINI_API_KEYS_FILE",
@@ -1651,7 +1652,7 @@ def build_provider_stack(
         gemini_model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
         providers.append(GeminiProvider(api_keys=gemini_keys, model=gemini_model))
 
-    platform_mistral_keys = [] if byok_only or not _pool_allows("mistral") else load_keys_from_env(
+    platform_mistral_keys = [] if byok_only or not _pool_allows("mistral") or not allow_platform_keys else load_keys_from_env(
         multi_env="MISTRAL_API_KEYS",
         single_env="MISTRAL_API_KEY",
         file_env="MISTRAL_API_KEYS_FILE",
@@ -1663,7 +1664,7 @@ def build_provider_stack(
 
     # Groq has one fixed base_url regardless of key source, so unlike the
     # "openai" slot above there's no base_url ambiguity -- always safe to tier.
-    platform_groq_keys = [] if byok_only or not _pool_allows("groq") else load_keys_from_env(
+    platform_groq_keys = [] if byok_only or not _pool_allows("groq") or not allow_platform_keys else load_keys_from_env(
         multi_env="GROQ_API_KEYS",
         single_env="GROQ_API_KEY",
         file_env="GROQ_API_KEYS_FILE",

@@ -3,6 +3,7 @@
 // runtime at boot, which is why the DSN config lives inline here rather
 // than in separate sentry.server.config.ts/sentry.edge.config.ts files.
 import * as Sentry from "@sentry/nextjs";
+import { scrubSentryEvent } from "@/lib/sentryScrub";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" || process.env.NEXT_RUNTIME === "edge") {
@@ -10,6 +11,8 @@ export async function register() {
       dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
       tracesSampleRate: 0,
       debug: false,
+      // Strip request bodies, credentials and query strings before sending.
+      beforeSend: scrubSentryEvent,
     });
   }
 }

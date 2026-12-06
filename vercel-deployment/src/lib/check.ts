@@ -1,7 +1,7 @@
 // Check mode: input validation and the typed shape of a report.
 //
 // The limits mirror api/query-ensemble/check_engine.py, which is the authority;
-// they are repeated here so an oversized paste is refused before a credit is
+// they are repeated here so an oversized paste is refused before a provider call is
 // spent or a model is called.
 
 export const CHECK_LIMITS = {

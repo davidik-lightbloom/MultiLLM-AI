@@ -9,10 +9,9 @@
 //   node --env-file=.env.local scripts/demo-account.mjs revoke --email agency@example.com
 //
 // Uses only the existing profiles / platform_api_keys / auth.users tables --
-// no schema changes. Demo access is capped two ways: a credits budget
-// (profiles.credits) and a real expiry date (profiles.plan_expires_at),
-// enforced in src/app/api/query/route.ts. `revoke` deactivates both the
-// account and its platform API key immediately, ahead of natural expiry.
+// no schema changes. MultiLLM is BYOK: a demo account has no credit budget and
+// runs only on provider keys the person adds themselves (or local_only mode).
+// `revoke` deactivates both the account and its platform API key immediately.
 
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes, createHash } from "crypto";
@@ -78,12 +77,10 @@ async function findUserByEmail(email) {
 async function create(opts) {
   const email = opts.email;
   if (!email) {
-    console.error("Usage: create --email <email> [--name <name>] [--days 14] [--credits 200] [--tier pro]");
+    console.error("Usage: create --email <email> [--name <name>] [--tier pro]");
     process.exit(1);
   }
   const name = opts.name || email.split("@")[0];
-  const days = Number(opts.days ?? 14);
-  const credits = Number(opts.credits ?? 200);
   const tier = VALID_TIERS.includes(opts.tier) ? opts.tier : "pro";
 
   const existing = await findUserByEmail(email);
@@ -105,10 +102,9 @@ async function create(opts) {
   }
   const userId = created.user.id;
 
-  const planExpiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
   const { error: profileErr } = await supabase
     .from("profiles")
-    .update({ plan: tier, credits, plan_expires_at: planExpiresAt, is_active: true, name })
+    .update({ plan: tier, is_active: true, name })
     .eq("id", userId);
   if (profileErr) {
     console.error("Failed to set up profile (auth user was still created -- clean it up manually if needed):", profileErr.message);
@@ -146,7 +142,7 @@ Demo account created for ${email}
   API key (for programmatic testing, shown once):
     ${plaintextKey}
 
-  Plan: ${tier}, ${credits} credits, expires ${planExpiresAt}
+  Plan: ${tier}. Runs on the provider keys this account adds itself.
 
 Save this now -- the password and key are not recoverable after this. To
 end access early: node --env-file=.env.local scripts/demo-account.mjs revoke --email ${email}
@@ -189,6 +185,6 @@ const { command, opts } = parseArgs(process.argv.slice(2));
 if (command === "create") await create(opts);
 else if (command === "revoke") await revoke(opts);
 else {
-  console.error("Usage:\n  demo-account.mjs create --email <email> [--name <name>] [--days 14] [--credits 200] [--tier pro]\n  demo-account.mjs revoke --email <email>");
+  console.error("Usage:\n  demo-account.mjs create --email <email> [--name <name>] [--tier pro]\n  demo-account.mjs revoke --email <email>");
   process.exit(1);
 }

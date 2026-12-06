@@ -9,7 +9,7 @@ import { isProduction } from "@/lib/env";
 // sending it (and failing loudly) -- staging/dev/preview environments
 // shouldn't need a real Resend account just to exercise the lifecycle-email
 // code paths. In production, a missing key throws: silently dropping a
-// welcome/low-credits/plan-expiring email for a real user is worse than a
+// welcome email for a real user is worse than a
 // loud failure that gets noticed and fixed.
 export interface SendEmailParams {
   to: string;

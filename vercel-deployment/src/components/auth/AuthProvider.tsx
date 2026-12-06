@@ -10,8 +10,6 @@ interface Profile {
   email: string;
   name: string | null;
   plan: "free" | "pro" | "enterprise";
-  credits: number;
-  plan_expires_at: string | null;
   is_active: boolean;
   local_only_mode: boolean;
   default_mode: "fast" | "deep";
@@ -26,7 +24,7 @@ interface AuthContextType {
   user: (User & { profile?: Profile }) | null;
   // "owner" for a solo account or a team's owner; "admin"/"member" when this
   // session is a team member acting on the owner's tenant (user.profile then
-  // reflects the owner's plan/credits/mode/skills, not this account's own row
+  // reflects the owner's plan/mode/skills, not this account's own row
   // -- see fetchProfile below and schema.sql's team_members comment).
   teamRole: TeamRole;
   loading: boolean;
@@ -61,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Never constructed without a backend: getBrowserSupabase() would throw.
   const supabase = backendConfigured ? getBrowserSupabase() : null;
 
-  // A team member's effective profile (plan/credits/default_mode/
+  // A team member's effective profile (plan/default_mode/
   // enabled_skills) is the team owner's row, not their own -- this is NOT
   // just defense in depth, the owner's row grant on "profiles" SELECT exists
   // specifically so this direct client-side read can work (see schema.sql).

@@ -6,7 +6,6 @@ import remarkGfm from "remark-gfm";
 import { ArrowRight, Copy } from "lucide-react";
 import { toast } from "react-hot-toast";
 import ConsensusPanel from "@/components/query/ConsensusPanel";
-import { useAuth } from "@/components/auth/AuthProvider";
 import { consumeEnsembleStream } from "@/lib/consumeSseStream";
 import type { Candidate, ProviderFailure } from "@/lib/consensus";
 import { getTool, validateValues } from "@/lib/tools";
@@ -27,7 +26,6 @@ const STAGE_LABELS: Record<string, string> = {
 
 export default function ToolRunner({ slug }: { slug: string }) {
   const tool = getTool(slug);
-  const { user, refreshUser } = useAuth();
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries((tool?.fields ?? []).map((f) => [f.id, f.kind === "select" ? f.options?.[0] ?? "" : ""]))
   );
@@ -88,8 +86,6 @@ export default function ToolRunner({ slug }: { slug: string }) {
         failures: Array.isArray(done.provider_failures) ? done.provider_failures : [],
         routing: done.routing ?? null,
       });
-      // The query spent a credit; refresh the header's credits meter.
-      if (user) void refreshUser().catch(() => {});
     } catch (err) {
       setFailure((err as Error).message);
     } finally {

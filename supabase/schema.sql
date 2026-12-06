@@ -1,4 +1,4 @@
--- Supabase Schema for MultiLLM
+-- Supabase Schema for MultiLLM (BYOK Mandatory Architecture)
 -- Run this in Supabase SQL Editor
 --
 -- Safe to run top-to-bottom against a brand-new, empty Supabase project
@@ -8,35 +8,37 @@
 -- CREATE POLICY/TRIGGER is preceded by its own DROP ... IF EXISTS, and every
 -- backfill ALTER TABLE ... ADD COLUMN uses IF NOT EXISTS so it's a no-op on
 -- a fresh table that already has the column from its own CREATE TABLE above.
--- Audited 2026-10-08 for ordering hazards (a table/column/function referenced
+-- Audited 2026-12-04 for ordering hazards (a table/column/function referenced
 -- before it's defined) -- none found; every forward reference resolves to
 -- something created earlier in this same file.
 
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
--- Users table (extends auth.users)
+-- Users table (extends auth.users) - BYOK MODE: no credits, no spend caps
 CREATE TABLE IF NOT EXISTS public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email TEXT NOT NULL,
     name TEXT,
     plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro', 'enterprise')),
-    credits INTEGER NOT NULL DEFAULT 100,
-    -- Start of the current monthly credit period, used for a lazy reset (no
-    -- cron) on the next query -- see decrement_credits_atomic /
-    -- reset_credits_period below and src/lib/credits.ts's decideCreditReset.
-    credits_period_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    plan_expires_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- API Keys table (encrypted)
+-- BYOK MODE: Feature 4 (local-only mode) preference
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS local_only_mode BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Phase 1 of the adaptive multi-agent hierarchy roadmap
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS default_mode TEXT NOT NULL DEFAULT 'fast'
+  CHECK (default_mode IN ('fast', 'deep'));
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS enabled_skills JSONB NOT NULL DEFAULT '["general"]'::jsonb;
+
+-- API Keys table (encrypted) - USER'S OWN PROVIDER KEYS ONLY (BYOK)
 CREATE TABLE IF NOT EXISTS public.api_keys (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-    provider TEXT NOT NULL CHECK (provider IN ('openai', 'gemini', 'mistral', 'openrouter')),
+    provider TEXT NOT NULL CHECK (provider IN ('openai', 'gemini', 'mistral', 'openrouter', 'groq')),
     name TEXT NOT NULL,
     encrypted_key TEXT NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -85,31 +87,10 @@ CREATE TABLE IF NOT EXISTS public.training_jobs (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Added after the initial release -- covers a fresh CREATE TABLE above (no-op
--- there) and backfills a pre-existing table on an already-provisioned project.
+-- Same: covers a fresh CREATE TABLE above (no-op there) and backfills an
+-- already-provisioned training_jobs table.
 ALTER TABLE public.training_jobs ADD COLUMN IF NOT EXISTS learning_rate DOUBLE PRECISION NOT NULL DEFAULT 0.003;
 ALTER TABLE public.training_jobs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
-
--- Same: covers a fresh CREATE TABLE above (no-op there) and backfills an
--- already-provisioned profiles table. Existing rows get NOW() as their
--- period start -- they're not granted extra credits immediately, just
--- enrolled starting today instead of resetting on an unknown past date.
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS credits_period_start TIMESTAMPTZ NOT NULL DEFAULT NOW();
-
--- Feature 4 (local-only mode): a per-user preference, persisted here so it
--- survives across sessions/devices for a logged-in user. An anonymous
--- visitor's choice lives in localStorage instead (see page.tsx) since there's
--- no profile row to attach it to.
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS local_only_mode BOOLEAN NOT NULL DEFAULT FALSE;
-
--- Phase 1 of the adaptive multi-agent hierarchy roadmap: a per-user default
--- for Fast vs Deep mode (overridable per-request, same pattern as
--- local_only_mode) and a stored list of "skills" the user has opted into.
--- enabled_skills isn't read by anything yet -- Phase 2's coordinator is the
--- first real consumer -- so its default must be inert.
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS default_mode TEXT NOT NULL DEFAULT 'fast'
-  CHECK (default_mode IN ('fast', 'deep'));
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS enabled_skills JSONB NOT NULL DEFAULT '["general"]'::jsonb;
 
 -- Subscriptions (billing is a manual, email-based flow -- see
 -- dashboard/billing/page.tsx -- not Stripe; the stripe_customer_id /
@@ -123,7 +104,6 @@ CREATE TABLE IF NOT EXISTS public.subscriptions (
     plan TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'pro', 'enterprise')),
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'canceled', 'past_due', 'trialing')),
     current_period_end TIMESTAMPTZ,
-    credits_included INTEGER NOT NULL DEFAULT 100,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -178,8 +158,8 @@ CREATE POLICY "Users can view own subscription" ON public.subscriptions
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
-    INSERT INTO public.profiles (id, email, name, plan, credits)
-    VALUES (NEW.id, NEW.email, NEW.raw_user_meta_data->>'name', 'free', 100);
+    INSERT INTO public.profiles (id, email, name, plan)
+    VALUES (NEW.id, NEW.email, NEW.raw_user_meta_data->>'name', 'free');
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
@@ -280,47 +260,6 @@ END;
 $$ LANGUAGE plpgsql SET search_path = public, pg_temp;
 REVOKE ALL ON FUNCTION public.increment_platform_api_key_usage(uuid) FROM PUBLIC, anon, authenticated;
 
--- Credit consumption: a single UPDATE guarded by its own WHERE clause, so
--- concurrent requests on the same user's credits can never drive the balance
--- negative (no read-then-write from application code -- the previous
--- decrementCredits() read credits, then wrote credits - amount in a separate
--- round trip, which could lose a concurrent decrement). Returns one row with
--- the new balance on success, or zero rows if there weren't enough credits --
--- the caller (consumeCredits() in src/lib/supabase/services.ts) treats an
--- empty result as "insufficient credits" and never goes negative.
---
--- This function does NOT handle the monthly reset -- the "is a reset due"
--- decision lives in TypeScript (src/lib/credits.ts's decideCreditReset),
--- not here, specifically so it's unit-testable; this repo's Vitest suite
--- never hits a real database, so logic buried only in PL/pgSQL can't be
--- exercised by a test at all. See reset_credits_period below for the other
--- half, which consumeCredits() calls first when a reset is due.
-CREATE OR REPLACE FUNCTION public.decrement_credits_atomic(p_user_id uuid, p_amount int)
-RETURNS TABLE(remaining_credits int) AS $$
-    UPDATE public.profiles
-       SET credits = credits - p_amount
-     WHERE id = p_user_id AND credits >= p_amount
-    RETURNING credits;
-$$ LANGUAGE sql SET search_path = public, pg_temp;
-REVOKE ALL ON FUNCTION public.decrement_credits_atomic(uuid, int) FROM PUBLIC, anon, authenticated;
-
--- Starts a new monthly credit period with the given allowance. Guarded by
--- p_expected_period_start (the value TypeScript observed when it decided a
--- reset was due) so a second concurrent caller that made the same decision
--- from the same stale read can't re-apply the reset a moment later and
--- re-grant a full allowance on top of what the first caller already
--- consumed -- its UPDATE simply matches zero rows and is a no-op. Never
--- called for demo/trial accounts (plan_expires_at IS NOT NULL) -- see
--- decideCreditReset, which refuses to schedule a reset for those regardless
--- of how old their period is.
-CREATE OR REPLACE FUNCTION public.reset_credits_period(p_user_id uuid, p_new_credits int, p_expected_period_start timestamptz)
-RETURNS void AS $$
-    UPDATE public.profiles
-       SET credits = p_new_credits, credits_period_start = now()
-     WHERE id = p_user_id AND credits_period_start = p_expected_period_start;
-$$ LANGUAGE sql SET search_path = public, pg_temp;
-REVOKE ALL ON FUNCTION public.reset_credits_period(uuid, int, timestamptz) FROM PUBLIC, anon, authenticated;
-
 -- Multi-tenant client project tracking: an agency user creates one row per
 -- end-client they serve, and queries can be tagged against a project so
 -- usage/quality can be reported per end-client later.
@@ -358,23 +297,8 @@ CREATE INDEX IF NOT EXISTS idx_queries_project_id ON public.queries(project_id);
 -- same honesty-about-precision convention as carbon_saved/emissions above.
 ALTER TABLE public.queries ADD COLUMN IF NOT EXISTS estimated_cost_usd DOUBLE PRECISION NOT NULL DEFAULT 0;
 
--- Supports both the global daily spend cap's "sum today's cost across every
--- user" scan (get_today_provider_spend_usd below) and scripts/usage-report.mjs's
--- per-account 7/30-day window scans.
+-- Supports per-account 7/30-day window scans.
 CREATE INDEX IF NOT EXISTS idx_queries_created_at ON public.queries(created_at);
-
--- Returns today's total estimated provider spend across all accounts
--- combined (UTC day boundary) -- used by the daily spend cap check in
--- src/app/api/query/route.ts before calling any paid provider. A SQL
--- function (not a plain client-side SELECT+sum) so the aggregate runs in
--- Postgres rather than pulling every row over the wire on every query.
-CREATE OR REPLACE FUNCTION public.get_today_provider_spend_usd()
-RETURNS double precision AS $$
-    SELECT COALESCE(SUM(estimated_cost_usd), 0)::double precision
-      FROM public.queries
-     WHERE created_at >= date_trunc('day', now());
-$$ LANGUAGE sql STABLE SET search_path = public, pg_temp;
-REVOKE ALL ON FUNCTION public.get_today_provider_spend_usd() FROM PUBLIC, anon, authenticated;
 
 -- Records a failed query attempt (ensemble unavailable, no remote provider
 -- answered, etc.) so scripts/usage-report.mjs can report real per-account
@@ -399,10 +323,9 @@ CREATE POLICY "Users can view own query errors" ON public.query_errors
 -- Dedupe log for lifecycle emails (see src/lib/email.ts, lifecycleEmails.ts):
 -- the UNIQUE constraint below -- not a prior SELECT check -- is what actually
 -- prevents sending the same email twice under concurrent requests. period_key
--- scopes "once per X": 'once' for welcome, the credit period's
--- credits_period_start for low_credits (so it can fire again next period),
--- and plan_expires_at's own value for plan_expiring (fixed per account, so
--- a daily cron re-scanning the same account can't resend it). No public RLS
+-- scopes "once per X": 'once' for welcome. The low_credits and plan_expiring
+-- types are retired (BYOK has no credits or plan expiry) but stay allowed in
+-- the CHECK so existing rows remain valid. No public RLS
 -- policy -- only the backend's service-role client ever reads/writes this.
 CREATE TABLE IF NOT EXISTS public.sent_emails (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -418,7 +341,7 @@ CREATE INDEX IF NOT EXISTS idx_sent_emails_user_id ON public.sent_emails(user_id
 ALTER TABLE public.sent_emails ENABLE ROW LEVEL SECURITY;
 
 -- Multi-seat teams: an agency owner (the paying account) grants other real
--- accounts access to operate under their profile (plan/credits/client
+-- accounts access to operate under their profile (plan/client
 -- projects/BYO keys all pooled at the owner). A user can be a member of at
 -- most one team at a time (UNIQUE(member_id)) -- the simplest tenant-boundary
 -- model, consistent with every other table in this schema treating
@@ -526,15 +449,15 @@ CREATE POLICY "Users can manage own platform API keys" ON public.platform_api_ke
         OR (SELECT auth.uid()) IN (SELECT member_id FROM public.team_members WHERE owner_id = platform_api_keys.user_id)
     );
 
--- Lets a member read the owner's profile (plan/credits/default_mode/
+-- Lets a member read the owner's profile (plan/default_mode/
 -- enabled_skills) -- this one is NOT just defense in depth, unlike the
 -- policies above: AuthProvider.fetchProfile() is a real direct client-side
 -- read using the browser's own (anon/authenticated) Supabase client, so a
--- member genuinely needs this grant to see their effective plan/credits in
+-- member genuinely needs this grant to see their effective plan in
 -- their own dashboard. The UPDATE policy below is deliberately left
 -- untouched (owner-only) -- Postgres RLS has no per-column granularity, so a
 -- blanket member-write grant here would also let a member rewrite
--- plan/credits/is_active on the owner's row. A member's preference writes
+-- plan/is_active on the owner's row. A member's preference writes
 -- (default_mode/enabled_skills only) go through /api/account/preferences
 -- instead, a service-role route with an explicit TypeScript field allowlist.
 DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
@@ -554,6 +477,6 @@ CREATE INDEX IF NOT EXISTS idx_queries_actor_id ON public.queries(actor_id);
 
 -- Storage buckets (run in Supabase Dashboard > Storage)
 -- INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
--- VALUES 
+-- VALUES
 --     ('model-artifacts', 'model-artifacts', false, 104857600, ARRAY['application/octet-stream', 'application/json']),
 --     ('knowledge-sources', 'knowledge-sources', false, 52428800, ARRAY['text/plain', 'text/markdown', 'application/json', 'text/csv']);

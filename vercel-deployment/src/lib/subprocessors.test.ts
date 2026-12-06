@@ -17,10 +17,10 @@ describe("subprocessor list", () => {
     }
   });
 
-  it("discloses that cached answers are held in Redis", () => {
+  it("says Redis holds only counters, no prompts or answers", () => {
     const upstash = SUBPROCESSORS.find((s) => s.id === "upstash")!;
-    expect(upstash.receives).toMatch(/answer/i);
-    expect(upstash.control).toMatch(/no_log/);
+    expect(upstash.receives).toMatch(/counters/i);
+    expect(upstash.receives).toMatch(/no prompt or answer/i);
   });
 
   it("does not claim to know processing regions or provider retention terms", () => {

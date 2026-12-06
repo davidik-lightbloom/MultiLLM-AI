@@ -17,6 +17,13 @@ test("the privacy page loads and covers the topics people ask about", async ({ p
   }
 });
 
+test("it says what is stripped from error reports", async ({ page }) => {
+  await page.goto("/privacy");
+  const sentry = page.locator("article li", { hasText: "Sentry" });
+  await expect(sentry).toContainText("request bodies, cookies");
+  await expect(sentry).toContainText("cannot promise");
+});
+
 test("it names the providers a prompt can reach", async ({ page }) => {
   await page.goto("/privacy");
   const body = page.locator("article");

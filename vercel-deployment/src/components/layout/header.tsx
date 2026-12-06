@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
-import CreditsMeter from "@/components/layout/CreditsMeter";
 import ThemeToggle from "@/components/layout/ThemeToggle";
 
 const NAV_LINKS = [
@@ -63,7 +62,6 @@ export default function Header() {
           <ThemeToggle />
           {user ? (
             <>
-              <CreditsMeter />
               <Link href="/dashboard" className="btn-primary">
                 Dashboard
               </Link>

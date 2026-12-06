@@ -29,8 +29,8 @@ export const RATE_LIMITS: Record<Tier, number> = {
 
 // Anonymous callers (no session, no API key -- e.g. the homepage's public
 // try-it demo) get a tighter per-IP cap than a signed-up free account,
-// since they have no profile/credits gate at all and burn the platform's
-// own provider keys on every request.
+// since they have no profile or provider keys of their own, so only local_only runs
+// and the cap is a plain abuse limit.
 const ANONYMOUS_RATE_LIMIT = 3;
 
 // On top of the per-IP cap, all anonymous traffic combined is capped per

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import CreditsMeter from "@/components/layout/CreditsMeter";
 import ThemeToggle from "@/components/layout/ThemeToggle";
 
 const NAV_LINKS = [
@@ -73,7 +72,6 @@ export default function DashboardHeader() {
 
           <div className="flex shrink-0 items-center gap-3">
             <span className="hidden text-sm capitalize text-ink-500 sm:inline">{user?.profile?.plan || "Free"}</span>
-            <CreditsMeter />
             <ThemeToggle />
             <div
               aria-hidden

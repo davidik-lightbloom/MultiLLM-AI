@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "gmail": {
+      "command": "npx",
+      "args": ["-y", "@google-workspace/mcp-server-gmail"],
+      "env": {
+        "GOOGLE_CLIENT_ID": "YOUR_GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET": "YOUR_GOOGLE_CLIENT_SECRET",
+        "GOOGLE_REFRESH_TOKEN": "YOUR_GOOGLE_REFRESH_TOKEN"
+      }
+    },
+    "x": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-x"],
+      "env": {
+        "X_API_KEY": "YOUR_X_API_KEY",
+        "X_API_SECRET": "YOUR_X_API_SECRET",
+        "X_ACCESS_TOKEN": "YOUR_X_ACCESS_TOKEN",
+        "X_ACCESS_TOKEN_SECRET": "YOUR_X_ACCESS_TOKEN_SECRET"
+      }
+    }
+  }
+}

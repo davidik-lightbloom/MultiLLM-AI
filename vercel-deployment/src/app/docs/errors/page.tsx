@@ -1,12 +1,11 @@
 import Link from "next/link";
 import CodeTabs from "@/components/docs/CodeTabs";
-import { PLAN_CREDIT_ALLOWANCES } from "@/lib/credits";
 import { RATE_LIMITS } from "@/lib/rateLimiter";
 import { SITE_URL } from "@/lib/siteUrl";
 
 export const metadata = {
   title: "Errors & limits",
-  description: "MultiLLM API status codes, error bodies, per-plan rate limits and how credits are spent.",
+  description: "MultiLLM API status codes, error bodies, per-plan rate limits and how your own provider keys are used.",
 };
 
 function Table({ children }: { children: React.ReactNode }) {
@@ -61,12 +60,11 @@ export default function ErrorsDocs() {
           </thead>
           <tbody>
             <tr><td><code>400</code></td><td>Missing or blank <code>prompt</code>, or a request the ensemble rejects (<code>code: &quot;INVALID_REQUEST&quot;</code>), for example a <code>providers_only</code> list that matches no configured provider. The <code>error</code> field says which.</td><td>No. Fix the request.</td></tr>
-            <tr><td><code>402</code></td><td>Out of credits (&quot;Out of credits. Upgrade your plan to continue.&quot;), or your plan has expired (&quot;Your plan has expired. Contact us to renew.&quot;).</td><td>No, until credits reset or the plan is renewed.</td></tr>
             <tr>
-              <td><code>400</code></td>
+              <td><code>402</code></td>
               <td>
-                <code>PROVIDER_KEY_REQUIRED</code>: a paid plan runs on your own provider keys, and none are
-                connected. Add one under Dashboard, API keys. Nothing is charged and no provider is called.
+                <code>NO_PROVIDER_KEYS</code>: MultiLLM runs on your own provider keys and you have not connected
+                one (anonymous callers have none). Add one under Dashboard, Provider keys. Nothing is called and nothing is billed.
               </td>
               <td>No. Add a key, then retry.</td>
             </tr>
@@ -75,9 +73,7 @@ export default function ErrorsDocs() {
               <td><code>429</code></td>
               <td>
                 Too many requests in the current minute. When the shared anonymous daily cap is what stopped you, the
-                body also has <code>code: &quot;anon_daily_cap&quot;</code>. Free, trial and anonymous traffic also
-                has a daily share of the free pool: <code>code: &quot;pool_account_daily_cap&quot;</code> when you have
-                used yours (an account with its own provider keys simply carries on from them instead).
+                body also has <code>code: &quot;anon_daily_cap&quot;</code>.
               </td>
               <td>Yes, after <code>Retry-After</code> seconds. The anonymous daily cap lasts a 24-hour window; sign in or use a key instead.</td>
             </tr>
@@ -85,12 +81,10 @@ export default function ErrorsDocs() {
               <td><code>503</code></td>
               <td>
                 <code>ENSEMBLE_UNAVAILABLE</code>: the backend did not answer in time or is down. Or{" "}
-                <code>SPEND_CAP_REACHED</code>: MultiLLM has reached its overall daily provider budget and pauses
-                paid-provider calls. Or <code>pool_global_daily_cap</code>: the shared free pool is used up for
-                the day (add your own provider key to keep going). Or <code>BACKEND_NOT_CONFIGURED</code>: a
-                deployment problem on our side, never a problem with your request.
+                <code>BACKEND_NOT_CONFIGURED</code>: a deployment problem on our side, never a problem with your
+                request.
               </td>
-              <td>Yes, after <code>Retry-After</code> (30 s and 300 s respectively).</td>
+              <td>Yes, after <code>Retry-After</code>.</td>
             </tr>
           </tbody>
         </table>
@@ -120,31 +114,16 @@ export default function ErrorsDocs() {
         </table>
       </Table>
 
-      <h2 id="credits">Credits</h2>
-      <p>Each request, streaming or not, costs one credit. Allowances reset every 30 days.</p>
-      <Table>
-        <table>
-          <thead>
-            <tr><th>Plan</th><th>Credits per period</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Free</td><td>{PLAN_CREDIT_ALLOWANCES.free.toLocaleString("en-US")}</td></tr>
-            <tr><td>Pro</td><td>{PLAN_CREDIT_ALLOWANCES.pro.toLocaleString("en-US")}</td></tr>
-            <tr><td>Enterprise</td><td>{PLAN_CREDIT_ALLOWANCES.enterprise.toLocaleString("en-US")} (higher on request)</td></tr>
-          </tbody>
-        </table>
-      </Table>
+      <h2 id="keys">Your keys, your provider bill</h2>
+      <p>
+        MultiLLM has no credits and no usage allowance. Each request is answered with the provider keys you
+        connected, and the providers bill you directly. The plan you are on sets rate limits and which features are
+        available, not how many requests you may make.
+      </p>
       <ul>
-        <li>
-          The credit is taken <strong>when the request is accepted</strong>, before any model runs. A request that
-          fails afterwards (for example a <code>503</code>) still costs one credit. This is deliberate: it stops
-          concurrent requests from overspending a balance.
-        </li>
-        <li>Rejected requests (<code>400</code>, <code>429</code>) do not spend credits.</li>
-        <li>
-          Local-only requests still count as a credit. See <Link href="/docs/guides#local-only">Local-only mode</Link>.
-        </li>
-        <li>Anonymous requests are not tied to an account and spend no credits; they are limited by the rates above.</li>
+        <li>A request with no connected key is refused with <code>402 NO_PROVIDER_KEYS</code> before any model runs.</li>
+        <li>Rejected requests (<code>400</code>, <code>402</code>, <code>429</code>) call no provider, so they cost you nothing at the provider either.</li>
+        <li>Your keys are stored encrypted and used only to answer your own requests.</li>
       </ul>
 
       <h2 id="partial">Partial failures are not errors</h2>
@@ -157,7 +136,7 @@ export default function ErrorsDocs() {
       <h2 id="retrying">Retrying safely</h2>
       <p>
         Retry only <code>429</code> and <code>503</code>, honour <code>Retry-After</code>, and cap the number of
-        attempts. Remember that a retried request after a <code>503</code> spends another credit.
+        attempts. Remember that a retried request calls your providers again, so it is billed again by them.
       </p>
       <CodeTabs samples={[{ label: "Python", code: retry }]} />
     </>

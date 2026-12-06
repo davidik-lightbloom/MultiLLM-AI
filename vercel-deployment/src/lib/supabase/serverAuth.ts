@@ -6,7 +6,7 @@ const isConfigured = !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEX
 /**
  * Resolves the authenticated user's id from the Supabase session cookie set
  * by `createBrowserClient` in AuthProvider. Never trust a client-supplied
- * user_id for anything security-sensitive (credits, API keys, billing) --
+ * user_id for anything security-sensitive (provider keys, API keys, billing) --
  * always derive it from the verified session instead.
  */
 export async function getAuthenticatedUserId(): Promise<string | null> {

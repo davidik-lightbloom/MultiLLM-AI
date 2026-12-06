@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Admin-only CLI: prints a per-account usage summary for the last 7 and 30
-// days (queries, errors, credits left, estimated provider cost). Not part of
+// days (queries, errors, estimated provider cost). Not part of
 // the deployed app -- run locally by you, same style/invocation as
 // scripts/demo-account.mjs:
 //
@@ -41,7 +41,7 @@ async function fetchAllProfiles() {
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, email, name, plan, credits")
+      .select("id, email, name, plan")
       .range(offset, offset + pageSize - 1);
     if (error) throw error;
     profiles.push(...data);
@@ -99,7 +99,7 @@ async function main() {
 
   for (const profile of profiles) {
     const label = profile.email || profile.id;
-    console.log(`${label} (${profile.plan}, ${profile.credits} credits left)`);
+    console.log(`${label} (${profile.plan})`);
     for (const w of windowStats) {
       const q = w.queriesByUser.get(profile.id) || { count: 0, costUsd: 0 };
       const e = w.errorsByUser.get(profile.id) || { count: 0 };

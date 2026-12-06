@@ -1,6 +1,5 @@
 import { createServerSupabaseClient } from '@/lib/supabase/client';
 import type { Database } from '@/types/supabase';
-import { decideCreditReset } from '@/lib/credits';
 import { escapeLike } from '@/lib/queryHistory';
 import { isMissingShareColumn } from '@/lib/shareLinks';
 
@@ -41,48 +40,6 @@ export async function updateProfile(userId: string, updates: Partial<Profile>): 
     .single();
   if (error) return null;
   return data;
-}
-
-export async function incrementCredits(userId: string, amount: number): Promise<Profile | null> {
-  const profile = await getProfile(userId);
-  if (!profile) return null;
-  return updateProfile(userId, { credits: profile.credits + amount });
-}
-
-export type ConsumeCreditsResult = { success: true; remainingCredits: number } | { success: false };
-
-/**
- * Atomically consumes `amount` credits for a user, lazily rolling the
- * account over to a fresh monthly allowance first if one is due (see
- * decideCreditReset). `profile` must be a fresh-enough read of the caller's
- * own profile (callers that already fetched it for other checks in the same
- * request should pass that same object rather than fetching it again).
- *
- * The decrement itself is a single atomic SQL statement (decrement_credits_atomic)
- * guarded by its own WHERE clause -- it cannot go negative under concurrency,
- * unlike the old decrementCredits()'s separate read-then-write.
- */
-export async function consumeCredits(userId: string, amount: number, profile: Profile): Promise<ConsumeCreditsResult> {
-  const decision = decideCreditReset({
-    plan: profile.plan,
-    creditsPeriodStart: profile.credits_period_start,
-    isDemoAccount: profile.plan_expires_at !== null,
-  });
-
-  if (decision.shouldReset) {
-    await supabaseServer.rpc('reset_credits_period', {
-      p_user_id: userId,
-      p_new_credits: decision.newAllowance,
-      p_expected_period_start: profile.credits_period_start,
-    });
-  }
-
-  const { data, error } = await supabaseServer.rpc('decrement_credits_atomic', {
-    p_user_id: userId,
-    p_amount: amount,
-  });
-  if (error || !data?.length) return { success: false };
-  return { success: true, remainingCredits: data[0].remaining_credits };
 }
 
 // API Key operations
@@ -274,44 +231,13 @@ export async function createQuery(query: Database['public']['Tables']['queries']
   return data;
 }
 
-// Today's total estimated provider spend across every account combined
-// (UTC day boundary) -- backs the global daily spend cap check in
-// src/app/api/query/route.ts. Computed in Postgres (get_today_provider_spend_usd,
-// see supabase/schema.sql) rather than summed client-side, so this stays one
-// cheap round trip regardless of how many queries ran today.
-export async function getTodayProviderSpendUsd(): Promise<number> {
-  const { data, error } = await supabaseServer.rpc('get_today_provider_spend_usd');
-  if (error || typeof data !== 'number') return 0;
-  return data;
-}
-
-// Accounts whose plan_expires_at falls exactly 3 days from now (a 24h-wide
-// window so a daily cron catches each account on the one day it crosses that
-// mark) -- used by the plan-expiring cron route. Scoped to is_active so a
-// revoked demo account (see scripts/demo-account.mjs) doesn't get a renewal
-// nudge after being deliberately cut off.
-export async function getProfilesWithPlanExpiringSoon(daysAhead: number): Promise<Profile[]> {
-  const now = Date.now();
-  const DAY_MS = 24 * 60 * 60 * 1000;
-  const windowStart = new Date(now + daysAhead * DAY_MS).toISOString();
-  const windowEnd = new Date(now + (daysAhead + 1) * DAY_MS).toISOString();
-  const { data, error } = await supabaseServer
-    .from('profiles')
-    .select('*')
-    .eq('is_active', true)
-    .gte('plan_expires_at', windowStart)
-    .lt('plan_expires_at', windowEnd);
-  if (error) return [];
-  return data;
-}
-
 // Claims the right to send one lifecycle email for (userId, emailType,
 // periodKey) -- see supabase/schema.sql's sent_emails table. Returns true
 // only for the caller that successfully claims it (insert succeeds); a
 // second call for the same triple gets back false because the unique
 // constraint rejects it, which is what actually prevents a duplicate send
 // under concurrent requests (not a prior SELECT-then-insert, which would
-// have the same race as the old credits decrement did).
+// be racy).
 export async function tryClaimLifecycleEmail(userId: string, emailType: string, periodKey: string): Promise<boolean> {
   const { error } = await supabaseServer.from('sent_emails').insert({ user_id: userId, email_type: emailType, period_key: periodKey });
   if (!error) return true;
@@ -488,7 +414,6 @@ export async function getSharedQuery(token: string): Promise<SharedQuery | null>
 
 export async function getQueryStats(userId: string): Promise<{
   totalQueries: number;
-  totalCreditsUsed: number;
   avgLatency: number;
   totalCarbonSaved: number;
 }> {
@@ -497,11 +422,10 @@ export async function getQueryStats(userId: string): Promise<{
     .select('latency_ms, carbon_saved')
     .eq('user_id', userId);
   if (error || !data.length) {
-    return { totalQueries: 0, totalCreditsUsed: 0, avgLatency: 0, totalCarbonSaved: 0 };
+    return { totalQueries: 0, avgLatency: 0, totalCarbonSaved: 0 };
   }
   return {
     totalQueries: data.length,
-    totalCreditsUsed: data.length,
     avgLatency: data.reduce((a: number, b: { latency_ms: number }) => a + b.latency_ms, 0) / data.length,
     totalCarbonSaved: data.reduce((a: number, b: { carbon_saved: number }) => a + b.carbon_saved, 0),
   };

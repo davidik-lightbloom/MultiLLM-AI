@@ -124,10 +124,10 @@ export default function OpenAiCompatDocs() {
       <pre>
         <code>{`{
   "error": {
-    "message": "Your plan runs on your own provider keys. Add at least one in Dashboard, API keys, then try again.",
-    "type": "invalid_request_error",
+    "message": "Your account runs on your own provider keys. Add at least one in Dashboard → Provider Keys, then try again.",
+    "type": "insufficient_quota",
     "param": null,
-    "code": "PROVIDER_KEY_REQUIRED",
+    "code": "NO_PROVIDER_KEYS",
     "request_id": "…"
   }
 }`}</code>
@@ -157,10 +157,7 @@ export default function OpenAiCompatDocs() {
         <li>
           <strong><code>_multillm</code> response field:</strong> a namespaced object containing{" "}
           <code>routing</code>, <code>providers_used</code>, <code>provider_failures</code>,{" "}
-          <code>top_score</code>, <code>request_id</code>, <code>provider_source</code> (<code>own_keys</code>,{" "}
-          <code>own_keys_then_pool</code> or <code>pool</code>) and <code>cache</code> (<code>status</code> is{" "}
-          <code>hit</code>, <code>miss</code> or <code>bypass</code>). The cache applies only to non-streaming pool
-          requests; a hit costs no credit. Send <code>cache: false</code> in the body to skip it.
+          <code>top_score</code>, <code>request_id</code>, <code>provider_source</code> (<code>own_keys</code>).
         </li>
       </ul>
       <p>

@@ -6,8 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 // pipeline. It translates an OpenAI-shaped request into the internal
 // /api/query shape, calls that handler directly (same process, no HTTP hop),
 // and maps the result back. That means every guarantee /api/query provides --
-// API-key auth, per-tier rate limits, atomic credit decrement, the daily spend
-// cap, BYO provider keys, query-history logging, the x-multillm-decision
+// API-key auth, per-tier rate limits, BYO provider keys (mandatory), query-history logging, the x-multillm-decision
 // header -- applies to /v1/chat/completions identically, with no code
 // duplicated between the two routes.
 //
@@ -253,13 +252,11 @@ export async function POST(req: NextRequest) {
         top_score: data?.metrics?.accuracy ?? null,
         request_id: data?.request_id ?? null,
         provider_source: data?.provider_source ?? null,
-        cache: data?.cache ?? null,
       },
     },
     {
       headers: {
         ...CORS_HEADERS,
-        ...(response.headers.get("x-multillm-cache") ? { "x-multillm-cache": response.headers.get("x-multillm-cache")! } : {}),
         ...(decision ? { "x-multillm-decision": decision } : {}),
         ...(data?.request_id ? { "x-request-id": data.request_id } : {}),
       },

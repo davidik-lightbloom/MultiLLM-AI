@@ -9,31 +9,13 @@ export function welcomeEmail(params: { name: string | null }): { subject: string
     text: [
       greeting,
       "",
-      "Thanks for signing up for MultiLLM -- one prompt, run across multiple LLMs, with the best answer automatically selected.",
+      "Thanks for signing up for MultiLLM -- one prompt, run across several LLMs using your own provider keys, with the answers compared side by side. Add at least one provider key under Dashboard, Provider Keys to run your first query.",
       onboardingUrl ? `Get started here: ${onboardingUrl}` : "",
       "",
       "If you have any questions, just reply to this email.",
     ]
       .filter(Boolean)
       .join("\n"),
-  };
-}
-
-export function lowCreditsEmail(params: { name: string | null; creditsRemaining: number; plan: string }): {
-  subject: string;
-  text: string;
-} {
-  const greeting = params.name ? `Hi ${params.name},` : "Hi,";
-  return {
-    subject: "You're running low on MultiLLM credits",
-    text: [
-      greeting,
-      "",
-      `You have ${params.creditsRemaining} credits left on your ${params.plan} plan.`,
-      "Upgrade your plan, or wait for your next monthly reset, to keep querying without interruption.",
-      "",
-      "Reply to this email if you'd like help choosing a plan.",
-    ].join("\n"),
   };
 }
 
@@ -46,32 +28,11 @@ export function teamInviteEmail(params: { inviterName: string | null; role: "adm
     subject: `${inviter} invited you to their MultiLLM team`,
     text: [
       `${inviter} has invited you to join their MultiLLM team as a${params.role === "admin" ? "n admin" : " member"}.`,
-      "Accepting shares their plan, credits, and client projects -- sign in (or create a free account with this same email) and open the link below to join:",
+      "Accepting shares their plan and client projects -- sign in (or create a free account with this same email) and open the link below to join:",
       "",
       params.inviteUrl,
       "",
       "This link expires in 7 days. If you weren't expecting this, you can ignore this email.",
-    ].join("\n"),
-  };
-}
-
-export function planExpiringEmail(params: { name: string | null; planExpiresAt: string }): {
-  subject: string;
-  text: string;
-} {
-  const greeting = params.name ? `Hi ${params.name},` : "Hi,";
-  const expiresDate = new Date(params.planExpiresAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-  return {
-    subject: "Your MultiLLM access expires in 3 days",
-    text: [
-      greeting,
-      "",
-      `Your MultiLLM plan expires on ${expiresDate}.`,
-      "Reply to this email if you'd like to extend your access.",
     ].join("\n"),
   };
 }

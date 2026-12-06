@@ -1,13 +1,13 @@
 // Single source of truth for ESTIMATED, server-recorded per-query provider
-// cost (written to queries.estimated_cost_usd and used by the daily spend
-// cap -- see src/lib/spendCap.ts and src/app/api/query/route.ts).
+// cost (written to queries.estimated_cost_usd by src/app/api/query/route.ts,
+// so users can see roughly what their own provider bill for a query was).
 //
 // Deliberately a separate module from src/lib/providerPricing.ts, which is
 // the pre-send client-side ballpark estimate shown before a query is even
 // sent (blended per-1k rate, by provider family). This module instead prices
 // each candidate actually returned by the ensemble, by the exact provider
 // name ai_client.py used for it, and is what actually gets persisted/summed
-// for the spend cap -- the two are allowed to use different rates/shapes
+// for reporting -- the two are allowed to use different rates/shapes
 // since they answer different questions ("roughly what would this cost?"
 // before sending vs. "what did this actually cost?" after the fact).
 //
@@ -15,7 +15,7 @@
 // public pricing page -- not fetched live, so revisit these if a provider
 // reprices. Token counts are a cheap ~4-chars/token estimate, the same
 // heuristic token_optimizer.estimate_tokens uses on the Python side -- good
-// enough to compare relative cost and warn before a spend cap is hit, not
+// enough to compare relative cost and show relative spend, not
 // meant to match a provider's exact billed token count. Provider name
 // strings match ai_client.py's ChatProvider.name exactly (see
 // format_provider_status/candidate.provider_name).

@@ -9,9 +9,6 @@ export interface Database {
           email: string;
           name: string | null;
           plan: 'free' | 'pro' | 'enterprise';
-          credits: number;
-          credits_period_start: string;
-          plan_expires_at: string | null;
           is_active: boolean;
           local_only_mode: boolean;
           default_mode: 'fast' | 'deep';
@@ -24,9 +21,6 @@ export interface Database {
           email: string;
           name?: string | null;
           plan?: 'free' | 'pro' | 'enterprise';
-          credits?: number;
-          credits_period_start?: string;
-          plan_expires_at?: string | null;
           is_active?: boolean;
           local_only_mode?: boolean;
           default_mode?: 'fast' | 'deep';
@@ -39,9 +33,6 @@ export interface Database {
           email?: string;
           name?: string | null;
           plan?: 'free' | 'pro' | 'enterprise';
-          credits?: number;
-          credits_period_start?: string;
-          plan_expires_at?: string | null;
           is_active?: boolean;
           local_only_mode?: boolean;
           default_mode?: 'fast' | 'deep';
@@ -54,7 +45,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          provider: 'openai' | 'gemini' | 'mistral' | 'openrouter';
+          provider: 'openai' | 'gemini' | 'mistral' | 'openrouter' | 'groq';
           name: string;
           encrypted_key: string;
           is_active: boolean;
@@ -66,7 +57,7 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
-          provider: 'openai' | 'gemini' | 'mistral' | 'openrouter';
+          provider: 'openai' | 'gemini' | 'mistral' | 'openrouter' | 'groq';
           name: string;
           encrypted_key: string;
           is_active?: boolean;
@@ -78,7 +69,7 @@ export interface Database {
         Update: {
           id?: string;
           user_id?: string;
-          provider?: 'openai' | 'gemini' | 'mistral' | 'openrouter';
+          provider?: 'openai' | 'gemini' | 'mistral' | 'openrouter' | 'groq';
           name?: string;
           encrypted_key?: string;
           is_active?: boolean;
@@ -291,36 +282,27 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          stripe_customer_id: string;
-          stripe_subscription_id: string | null;
           plan: 'free' | 'pro' | 'enterprise';
           status: 'active' | 'canceled' | 'past_due' | 'trialing';
           current_period_end: string | null;
-          credits_included: number;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           id?: string;
           user_id: string;
-          stripe_customer_id: string;
-          stripe_subscription_id?: string | null;
           plan?: 'free' | 'pro' | 'enterprise';
           status?: 'active' | 'canceled' | 'past_due' | 'trialing';
           current_period_end?: string | null;
-          credits_included?: number;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           id?: string;
           user_id?: string;
-          stripe_customer_id?: string;
-          stripe_subscription_id?: string | null;
           plan?: 'free' | 'pro' | 'enterprise';
           status?: 'active' | 'canceled' | 'past_due' | 'trialing';
           current_period_end?: string | null;
-          credits_included?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -416,7 +398,7 @@ export interface Database {
     };
     Enums: {
       plan_type: 'free' | 'pro' | 'enterprise';
-      provider_type: 'openai' | 'gemini' | 'mistral' | 'openrouter';
+      provider_type: 'openai' | 'gemini' | 'mistral' | 'openrouter' | 'groq';
       job_status: 'pending' | 'running' | 'completed' | 'failed';
       job_kind: 'generator' | 'scorer' | 'both';
       subscription_status: 'active' | 'canceled' | 'past_due' | 'trialing';

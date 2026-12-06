@@ -14,6 +14,10 @@ Adds two capabilities to the ai_client.py architecture:
      without any API key or network call, so it can always participate.
   2. model_score_answer        — replaces the heuristic scoring functions with
      the trained TinyScorer. It returns (source_support, bias, clarity).
+
+NOTE: In production (Vercel), PyTorch is not installed to stay within the
+500MB bundle limit. Local-only mode and TinyScorer are unavailable.
+The ensemble (default, BYOK with user keys) works without PyTorch.
 """
 
 from __future__ import annotations
@@ -34,6 +38,15 @@ SCORER_TOKENIZER_PATH = MODELS_DIR / "scorer-tokenizer.json"
 REFINER_TOKENIZER_PATH = MODELS_DIR / "refiner-tokenizer.json"
 
 
+# Check if PyTorch is available at import time
+TORCH_AVAILABLE = False
+try:
+    import torch  # noqa: F401
+    TORCH_AVAILABLE = True
+except ImportError:
+    pass
+
+
 class LocalModels:
     """Lazy loader that keeps the tiny models resident once loaded."""
 
@@ -47,6 +60,8 @@ class LocalModels:
         self._refiner = None
 
     def available(self) -> bool:
+        if not TORCH_AVAILABLE:
+            return False
         return (
             GENERATOR_DIR.exists()
             and SCORER_DIR.exists()
@@ -55,11 +70,15 @@ class LocalModels:
         )
 
     def refiner_available(self) -> bool:
+        if not TORCH_AVAILABLE:
+            return False
         return REFINER_DIR.exists() and REFINER_TOKENIZER_PATH.exists()
 
     def _pick_device(self) -> str:
         if self.device != "auto":
             return self.device
+        if not TORCH_AVAILABLE:
+            return "cpu"
         try:
             import torch
 
@@ -72,6 +91,8 @@ class LocalModels:
         return "cpu"
 
     def tokenizer(self):
+        if not TORCH_AVAILABLE:
+            raise RuntimeError("PyTorch not available; local models disabled in production")
         if self._tokenizer is None:
             from train.model import WordTokenizer
 
@@ -79,6 +100,8 @@ class LocalModels:
         return self._tokenizer
 
     def scorer_tokenizer(self):
+        if not TORCH_AVAILABLE:
+            raise RuntimeError("PyTorch not available; local models disabled in production")
         if self._scorer_tokenizer is None:
             from train.model import WordTokenizer
 
@@ -86,6 +109,8 @@ class LocalModels:
         return self._scorer_tokenizer
 
     def generator(self):
+        if not TORCH_AVAILABLE:
+            raise RuntimeError("PyTorch not available; local models disabled in production")
         if self._generator is None:
             from train.model import TinyGPT
 
@@ -93,6 +118,8 @@ class LocalModels:
         return self._generator
 
     def scorer(self):
+        if not TORCH_AVAILABLE:
+            raise RuntimeError("PyTorch not available; local models disabled in production")
         if self._scorer is None:
             from train.model import TinyScorer
 
@@ -104,6 +131,8 @@ class LocalModels:
         return cfg
 
     def refiner_tokenizer(self):
+        if not TORCH_AVAILABLE:
+            raise RuntimeError("PyTorch not available; local models disabled in production")
         if self._refiner_tokenizer is None:
             from train.model import WordTokenizer
 
@@ -111,6 +140,8 @@ class LocalModels:
         return self._refiner_tokenizer
 
     def refiner(self):
+        if not TORCH_AVAILABLE:
+            raise RuntimeError("PyTorch not available; local models disabled in production")
         if self._refiner is None:
             from train.model import TinyGPT
 
@@ -203,6 +234,12 @@ class LocalTransformerProvider:
         from ai_client import redact_sensitive
 
         if not _LOCAL.available():
+            if not TORCH_AVAILABLE:
+                raise RuntimeError(
+                    "Local-only mode (TinyGPT) is unavailable in this deployment. "
+                    "PyTorch is not installed to keep the Vercel bundle under 500MB. "
+                    "The BYOK ensemble (default) works with your own provider keys."
+                )
             raise RuntimeError("Trained model not found. Run: python -m train.train")
 
         prompt = _build_local_prompt(messages)
