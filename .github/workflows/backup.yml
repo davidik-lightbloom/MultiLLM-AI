@@ -1,0 +1,133 @@
+name: Database Backup
+
+# Zero-cost operations: Supabase's free tier has no downloadable backups, so
+# this takes a weekly logical dump with pg_dump, encrypts it, and stores it
+# as a short-retention workflow artifact.
+#
+# Configure in Settings -> Secrets and variables -> Actions (repository
+# secrets):
+#   SUPABASE_DB_URL        Postgres connection string for the project. Use the
+#                          *pooler* connection string -- GitHub runners are
+#                          IPv4-only and the direct db host is IPv6-only on
+#                          the free tier.
+#   BACKUP_GPG_PASSPHRASE  Long random passphrase used to encrypt the dump.
+#                          Store a copy in your password manager: without it
+#                          the backups cannot be decrypted, and it is not
+#                          recoverable from GitHub.
+#
+# The dump contains user data (auth.users, usage, billing records), so it is
+# never uploaded unencrypted: the plaintext only exists on the ephemeral
+# runner and is deleted before the artifact step.
+#
+# Restore:
+#   1. Download the artifact from the run page and unzip it.
+#   2. gpg --decrypt multillm-YYYY-MM-DD.sql.gz.gpg | gunzip > restore.sql
+#   3. psql "$TARGET_DB_URL" -f restore.sql   (use a fresh/staging project
+#      first to check the dump before touching production).
+#
+# Artifacts expire after RETENTION_DAYS; download one periodically if you
+# want a longer-lived copy.
+
+on:
+  schedule:
+    # Sundays 03:41 UTC -- an off-peak minute, not :00.
+    - cron: '41 3 * * 0'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  RETENTION_DAYS: '7'
+  # Must be >= the project's Postgres major version (check Supabase dashboard ->
+  # Settings -> Infrastructure; set this to match). pg_dump refuses to dump a
+  # server newer than itself, so install a matching client instead of using
+  # the older one preinstalled on the runner. Bump if the project is upgraded.
+  PG_CLIENT_VERSION: '17'
+
+jobs:
+  backup:
+    name: pg_dump and encrypt
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check required secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_DB_URL BACKUP_GPG_PASSPHRASE; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::${name} secret is not set."
+              exit 1
+            fi
+          done
+
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-client-${PG_CLIENT_VERSION}"
+          "/usr/lib/postgresql/${PG_CLIENT_VERSION}/bin/pg_dump" --version
+
+      - name: Dump, compress and encrypt
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_GPG_PASSPHRASE: ${{ secrets.BACKUP_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%F)
+          mkdir -p backup
+          plain="backup/multillm-${stamp}.sql.gz"
+          enc="${plain}.gpg"
+
+          # public holds the app's tables; auth holds the user accounts they
+          # reference. Other Supabase-managed schemas (storage, realtime,
+          # extensions, ...) are platform-owned and recreated by Supabase.
+          # --no-owner/--no-privileges keep the dump restorable into a
+          # different project's roles.
+          "/usr/lib/postgresql/${PG_CLIENT_VERSION}/bin/pg_dump" "$SUPABASE_DB_URL" \
+            --schema=public --schema=auth \
+            --no-owner --no-privileges \
+            | gzip -9 > "$plain"
+
+          # A failed pg_dump already aborts via pipefail; this guards against
+          # an empty-but-successful dump (e.g. wrong schema names).
+          if [ "$(stat -c %s "$plain")" -lt 1024 ]; then
+            echo "::error::Dump is suspiciously small; refusing to upload."
+            exit 1
+          fi
+
+          # Passphrase goes in on stdin, never on the command line, so it
+          # cannot show up in the process list or the log.
+          printf '%s' "$BACKUP_GPG_PASSPHRASE" | gpg --batch --yes \
+            --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 \
+            --output "$enc" "$plain"
+
+          # Remove the plaintext so only the encrypted file can be uploaded.
+          shred -u "$plain" 2>/dev/null || rm -f "$plain"
+
+          # Prove the encrypted file decrypts and is valid gzip before we
+          # trust it as a backup.
+          printf '%s' "$BACKUP_GPG_PASSPHRASE" | gpg --batch --quiet \
+            --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt "$enc" | gzip -t
+
+          echo "Encrypted backup: $(basename "$enc") ($(stat -c %s "$enc") bytes)"
+          echo "BACKUP_FILE=$enc" >> "$GITHUB_ENV"
+
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-encrypted
+          # Only the .gpg file; the glob cannot match a leftover plaintext dump.
+          path: backup/*.gpg
+          if-no-files-found: error
+          retention-days: ${{ fromJSON(env.RETENTION_DAYS) }}

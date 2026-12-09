@@ -10,7 +10,11 @@ fully offline inference and answer-quality scoring.
 
 ## Live
 
-- SaaS app: https://multillm-three.vercel.app
+- SaaS app: https://www.multillm.link (canonical). The latest Vercel frontend
+  deployment is the `amber-chi` project; the old `multillm-three.vercel.app`
+  URL is obsolete.
+- MultiLLM is **bring-your-own-key**: users add their own provider keys; the
+  platform holds none. Zero-cost operations runbook: [docs/FREE-TIER.md](docs/FREE-TIER.md)
 - Needs a real Supabase project (auth, DB, storage). There is no demo mode: a
   production build refuses to start without the Supabase variables, and the
   only no-account path is the rate-limited anonymous query.

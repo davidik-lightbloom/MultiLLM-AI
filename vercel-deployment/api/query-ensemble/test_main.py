@@ -54,6 +54,20 @@ from fastapi.testclient import TestClient
 AUTH_HEADERS = {"x-internal-secret": os.environ["INTERNAL_API_SECRET"]}
 
 
+@pytest.fixture(autouse=True)
+def _direct_call_pool_default(request, monkeypatch):
+    """The endpoint tests below drive the platform-provider path with a faked
+    `main.providers`. Production is BYOK-only (QueryRequest/CheckRequest default
+    to "byok_only"), so for these tests the default is flipped to the
+    direct-call "pool_fallback". Tests marked `byok_default` keep the real one."""
+    if request.node.get_closest_marker("byok_default"):
+        yield
+        return
+    monkeypatch.setattr(main, "DEFAULT_KEY_POLICY", "pool_fallback")
+    yield
+
+
+
 def test_local_transformer_provider_default_token_budget_fits_timeout():
     """450 tokens (~68s measured) blows past both PROVIDER_TIMEOUT_SECONDS'
     max (55s) and this function's own maxDuration (60s, vercel.json) once
@@ -132,6 +146,20 @@ def test_byok_only_request_without_keys_is_a_402_not_a_platform_answer(monkeypat
         main._resolve_request_providers(request)
     assert exc.value.status_code == 402
     assert "No provider API keys" in exc.value.detail
+
+
+@pytest.mark.byok_default
+def test_a_request_that_names_no_key_policy_is_byok_only(monkeypatch):
+    """BYOK is the default: even with platform keys in the environment, a
+    request that doesn't ask for the pool never gets an answer from it."""
+    _platform_env(monkeypatch)
+    request = main.QueryRequest(prompt="hello")
+    assert request.key_policy == "byok_only"
+    with pytest.raises(main.HTTPException) as exc:
+        main._resolve_request_providers(request)
+    assert exc.value.status_code == 402
+    own = main.QueryRequest(prompt="hello", provider_keys={"groq": ["customer-groq"]})
+    assert [_family(p) for p in main._resolve_request_providers(own)] == ["groq"]
 
 
 def test_byok_only_request_uses_just_the_callers_keys(monkeypatch):

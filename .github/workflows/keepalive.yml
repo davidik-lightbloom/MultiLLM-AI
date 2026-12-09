@@ -1,0 +1,99 @@
+name: Keepalive
+
+# Zero-cost operations: Supabase's free tier pauses a project after ~7 days
+# without activity, and a Vercel hobby deployment gives no signal when it is
+# broken. Twice a week this pings the deployed app and the database, so
+# neither goes quiet unnoticed, and warns when the database approaches the
+# free tier's 500MB cap.
+#
+# Configure in Settings -> Secrets and variables -> Actions (repository
+# secrets):
+#   APP_URL             Deployed app origin, e.g. https://your-app.vercel.app
+#                       (no trailing slash). Required.
+#   SUPABASE_URL        https://<project>.supabase.co. Used for the REST ping.
+#   SUPABASE_ANON_KEY   The public anon key (same value as
+#                       NEXT_PUBLIC_SUPABASE_ANON_KEY). Used for the REST ping.
+#   SUPABASE_DB_URL     Postgres connection string. Optional, but needed for
+#                       the database-size warning and gives the strongest
+#                       "activity" signal. Use the *pooler* connection string
+#                       (GitHub runners are IPv4-only and the direct db host
+#                       is IPv6-only on the free tier).
+#
+# A failing ping fails the run, and GitHub emails the repo owner about failed
+# scheduled runs -- that email is the alert. The size warning does NOT fail
+# the run; it shows up as a yellow annotation on the run summary.
+#
+# Note: GitHub disables scheduled workflows after 60 days with no repository
+# activity. If this stops running, re-enable it from the Actions tab.
+
+on:
+  schedule:
+    # Mondays and Thursdays 06:17 UTC -- an off-peak minute rather than :00,
+    # when scheduled runs are most likely to be delayed or dropped.
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  # Free tier database limit is 500MB; warn with headroom to act.
+  DB_WARN_MB: '400'
+
+jobs:
+  ping:
+    name: Ping app and Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ping deployed app
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL:-}" ]; then
+            echo "::error::APP_URL secret is not set."
+            exit 1
+          fi
+          # --retry covers a cold start; -f fails on 4xx/5xx; output is
+          # discarded so nothing from the page lands in the log.
+          code=$(curl -sS -f -L --retry 3 --retry-delay 10 --max-time 30 \
+            -o /dev/null -w '%{http_code}' "${APP_URL%/}/")
+          echo "App responded: HTTP ${code}"
+
+      - name: Ping Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_ANON_KEY:-}" ]; then
+            echo "::warning::SUPABASE_URL / SUPABASE_ANON_KEY not set; skipping REST ping."
+            exit 0
+          fi
+          # The auth health endpoint needs only the anon key and touches the
+          # project, so it counts as activity without reading any table.
+          code=$(curl -sS -f --retry 3 --retry-delay 10 --max-time 30 \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -o /dev/null -w '%{http_code}' "${SUPABASE_URL%/}/auth/v1/health")
+          echo "Supabase auth health: HTTP ${code}"
+
+      - name: Query database and check size
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL:-}" ]; then
+            echo "::warning::SUPABASE_DB_URL not set; skipping the database size check (only the REST ping ran)."
+            exit 0
+          fi
+          # psql is preinstalled on ubuntu-latest. -At gives a bare value.
+          size_bytes=$(psql "$SUPABASE_DB_URL" -At -v ON_ERROR_STOP=1 \
+            -c "select pg_database_size(current_database());")
+          size_mb=$(( size_bytes / 1024 / 1024 ))
+          echo "Database size: ${size_mb} MB (warn at ${DB_WARN_MB} MB, free tier cap 500 MB)"
+          echo "### Database size: ${size_mb} MB" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$size_mb" -ge "$DB_WARN_MB" ]; then
+            echo "::warning title=Supabase database nearing free tier limit::Database is ${size_mb} MB of 500 MB. Prune old rows or plan an upgrade before it goes read-only."
+            echo "Warning: above ${DB_WARN_MB} MB threshold." >> "$GITHUB_STEP_SUMMARY"
+          fi

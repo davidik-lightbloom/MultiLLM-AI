@@ -50,10 +50,10 @@ hold **different values** per environment:
 | `INTERNAL_API_SECRET` | its own random value | a *different* random value |
 | `ENCRYPTION_KEY` | its own 32-byte key | a *different* 32-byte key (staging-encrypted API keys must never be decryptable with the production key, or vice versa) |
 | `APP_ORIGIN` | production domain | staging's Vercel preview URL |
-| Provider API keys (`OPENAI_API_KEY`, etc.) | real/paid keys | separate keys or low-limit test keys, so staging traffic never burns production quota/budget |
-| `DAILY_PROVIDER_SPEND_CAP_USD` | your real cap | a small cap, so a staging bug can't run up a real bill |
 | `RESEND_API_KEY` / `EMAIL_FROM` | real sending account | a Resend test-mode key, or leave unset (emails log to the console instead -- see `src/lib/email.ts`) |
-| `CRON_SECRET` | its own random value | a *different* random value |
+
+MultiLLM is BYOK-only, so there are no platform provider keys to separate between
+environments: each user (including you, on staging) adds their own keys in the dashboard.
 
 Everything else (`BOT_COUNT`, `PRIVACY_REDACTION`, rate-limit tunables,
 `QUERY_RATE_LIMIT_PER_MINUTE`, etc.) can reasonably stay the same in both.

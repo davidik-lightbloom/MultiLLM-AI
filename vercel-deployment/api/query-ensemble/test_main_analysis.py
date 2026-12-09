@@ -21,9 +21,19 @@ finally:
         sys.modules.pop(_n, None)
     sys.modules.update(_saved)
 
+import pytest
 from fastapi.testclient import TestClient
 
 HEADERS = {"x-internal-secret": os.environ["INTERNAL_API_SECRET"]}
+
+
+@pytest.fixture(autouse=True)
+def _direct_call_pool_default(monkeypatch):
+    """Production defaults to "byok_only"; these tests fake `main.providers`
+    (the platform path), so flip the default to the direct-call "pool_fallback"
+    for their duration. See test_main.py."""
+    monkeypatch.setattr(main, "DEFAULT_KEY_POLICY", "pool_fallback")
+    yield
 ANALYSIS = {"agreed": ["x"], "disputed": [], "agreement": 1.0}
 FAKE_PROVIDERS = [type("P", (), {"name": "Fake", "model": "m", "size": lambda self: 1})()]
 

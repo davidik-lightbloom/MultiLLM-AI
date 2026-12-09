@@ -24,7 +24,7 @@ import sentry_sdk
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 
 from ai_client import (
@@ -203,6 +203,12 @@ BOT_COUNT = parse_int_env("BOT_COUNT", default=4, minimum=2, maximum=MAX_PARALLE
 PRIVACY_REDACTION = parse_bool_env("PRIVACY_REDACTION", True)
 
 
+# MultiLLM is BYOK: a request that doesn't name a key policy gets the caller's
+# own keys only. Module-level (read at request-parse time) so the tests that
+# drive the platform-provider path can switch it; production never changes it.
+DEFAULT_KEY_POLICY = "byok_only"
+
+
 class QueryRequest(BaseModel):
     prompt: str
     bot_count: Optional[int] = None
@@ -229,12 +235,13 @@ class QueryRequest(BaseModel):
     max_cost_usd: Optional[float] = None
     max_latency_ms: Optional[float] = None
     # Which key sources this request may use. Decided on the Next.js side from
-    # the account (never from the caller's body). The Next.js routes always
-    # send "byok_only" (the caller's own keys only, the platform's are never
-    # loaded); "pool_fallback" (own keys first, then env keys) is just the
-    # default for direct local/test calls. Plain str with a normalization at the call site,
-    # like `mode`.
-    key_policy: Optional[str] = "pool_fallback"
+    # the account (never from the caller's body). MultiLLM is BYOK: the default,
+    # and what the Next.js routes always send, is "byok_only" (the caller's own
+    # keys only, the platform's are never loaded). "pool_fallback" (own keys
+    # first, then env keys) must now be asked for explicitly -- it exists only
+    # for direct local/test calls. Plain str with a normalization at the call
+    # site, like `mode`.
+    key_policy: Optional[str] = Field(default_factory=lambda: DEFAULT_KEY_POLICY)
 
 
 class CandidateResponse(BaseModel):
@@ -563,7 +570,7 @@ class CheckRequest(BaseModel):
     privacy_redaction: Optional[bool] = None
     # Same meaning as on QueryRequest: decided on the Next.js side, never by the caller.
     provider_keys: Optional[Dict[str, List[str]]] = None
-    key_policy: Optional[str] = "pool_fallback"
+    key_policy: Optional[str] = Field(default_factory=lambda: DEFAULT_KEY_POLICY)
     providers_only: Optional[List[str]] = None
 
 
