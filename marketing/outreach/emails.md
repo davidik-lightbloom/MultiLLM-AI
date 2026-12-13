@@ -1897,11 +1897,11 @@ Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial me
 **Hook:** 2026 homepage feature "Adatvezérelt vezetői döntéshozatal és mesterséges intelligencia: nemzetközi aranydíjat nyert a magyar fejlesztésű Brandfizz Sparklio digitális adatdashboard" — won international award for AI-powered dashboard. https://brandfizz.hu/
 **Risk:** Niche employer-branding focus; may not need multi-LLM eval.
 
-**Tárgy:** Az nemzetközi aranydíjas AI dashboardotok és egy eszköz a modell-eltérésekhez
+**Tárgy:** A nemzetközi aranydíjas Sparklio dashboardotok és egy eszköz a modell-eltérésekhez
 
 Tisztelt Brandfizz csapata,
 
-David vagyok, budapesti fejlesztő. A homenoldalaton látott Sparklio dashboard-otok nemzetközi aranydíját, az adatvezérelt döntéshozatal és AI kombinációját — és gondoltam, hogy ahol AI-modelleket használtok tartalomgeneráláshoz vagy elemzéshez, ott a modell-eltérések láthatósága segíthet.
+David vagyok, budapesti fejlesztő. A honlapotokon olvastam, hogy a Sparklio digitális adatdashboard nemzetközi aranydíjat nyert az adatvezérelt döntéshozatal és az AI kombinációjáért — és gondoltam, hogy ahol AI-modelleket használtok tartalomgeneráláshoz vagy elemzéshez, ott a modell-eltérések láthatósága segíthet.
 
 A MultiLLM: ugyanazt a kérdést több modellnek küldi egyszerre (BYOK), és megmutatja mindegyik választ egymás mellett. A "Check" mód pedig beillesztett szöveget állításokra bont, és több modell ellenőrzi függetlenül forrásokkal.
 
