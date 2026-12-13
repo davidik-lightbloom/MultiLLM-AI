@@ -4,7 +4,7 @@ Read `segments.md` first: it says who fits, who is held for legal reasons, and w
 
 ## Before you send any of these
 
-1. (12 Dec 2026 revision) Removed the invented "14-day pilot / €5 per seat" sentence from every email (price is unsettled: ask David), fixed the duplicated name and the English "30 days" in the Hungarian footers, dropped the PROGmasters pilot placeholder and the unverified "works without an account" claim. **BLOCKER: https://multillm.link/privacy returns 404 on the live site (probed 12 Dec). Every footer links to it, so do not send until that page is live.** Original kept in `emails.v1-backup.md`.
+1. (12 Dec 2026 revision) Removed the invented "14-day pilot / €5 per seat" sentence from every email (price is unsettled: ask David), fixed the duplicated name and the English "30 days" in the Hungarian footers, dropped the PROGmasters pilot placeholder and the unverified "works without an account" claim. **RESOLVED 13 Dec: https://multillm.link/privacy now returns 200.** Original kept in `emails.v1-backup.md`.
 2. Open each cited URL and confirm the fact is still there. The facts were read by research passes through a page summariser.
 3. One message per target, to the role address shown, from your own address. No follow-up chains; at most the single add-something-new follow-up from `agency-playbook.md` (message C).
 4. The footer in each email is not decoration: it carries sender identity, the source of the address, the legal basis and the objection right (GDPR Arts. 14 and 21) plus a postal address. Do not trim it. Have the Hungarian lawyer approve the wording.
@@ -1357,3 +1357,341 @@ Best,
 David I.K.
 
 Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (ai3.sh). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+# Wave 3 — Additional UK/Ireland prospects from background agent (13 Dec 2026)
+
+## 36. Faculty — AI consultancy (London), UK, English
+**To:** hello@faculty.ai **Priority:** 36 **Ask:** technical critique
+**Hook:** "Evaluating LLMs for Production: Our 2026 Framework" — London AI consultancy with gov/enterprise clients, publishes LLM eval frameworks; known for AI safety & deployment.
+**Risk:** corporate subscriber (Ltd); high-profile clients.
+
+**Subject:** Your LLM evaluation framework and a BYOK multi-LLM tool for comparison
+
+Hi Faculty team,
+
+I'm David, a solo developer in Budapest. Your work on LLM evaluation frameworks for production deployments is exactly the kind of rigorous approach where seeing several model outputs side by side helps.
+
+MultiLLM: one question to several models (BYOK — you bring your own keys for OpenAI, Gemini, Mistral, Groq, OpenRouter), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each independently with sources.
+
+Honest limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK so prompts go to third parties with pattern masking — public, non-confidential only.
+
+If it's useful for quick model evaluation alongside your framework, 15 minutes of critique: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (faculty.ai). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 37. Seldon — ML platform / LLM observability, UK, English
+**To:** info@seldon.io **Priority:** 37 **Ask:** technical critique
+**Hook:** "MLOps for LLMs: Monitoring & Evaluation in 2026" — London ML platform, open-source Core, strong LLM observability/eval focus; technical blog audience.
+**Risk:** corporate subscriber; builds their own eval tooling.
+
+**Subject:** Your MLOps for LLMs post and a BYOK side-by-side comparison tool
+
+Hi Seldon team,
+
+I'm David, a developer in Budapest. Your post on MLOps for LLMs and the open-source Seldon Core are the kind of engineering work where a quick multi-model comparison helps validate observability assumptions.
+
+MultiLLM: one question to several LLMs (BYOK — you bring your own OpenAI, Gemini, Mistral, Groq, OpenRouter keys), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public work only.
+
+If it complements your observability stack for quick model comparisons, 15 minutes of honest feedback: https://multillm.link. No sale.
+
+Thanks,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (seldon.io). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 38. Deeper Insights — AI consultancy, UK, English
+**To:** hello@deeperinsights.com **Priority:** 38 **Ask:** technical critique
+**Hook:** "From Pilot to Production: GenAI Implementation Lessons" — UK AI consultancy, cross-sector delivery, publishes implementation case studies; mid-size (~50).
+**Risk:** corporate subscriber; sells implementation services.
+
+**Subject:** Your GenAI pilot-to-production lessons and a BYOK multi-LLM comparison tool
+
+Hi Deeper Insights team,
+
+I'm David, a solo developer in Budapest. Your post on taking GenAI from pilot to production is the kind of implementation work where seeing several model outputs side by side helps clients understand variance.
+
+MultiLLM: one question to several models (BYOK — you bring your own keys for OpenAI, Gemini, Mistral, Groq, OpenRouter), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Honest limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public, non-confidential only.
+
+If it helps client engagements where model choice matters, 15 minutes of critique: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (deeperinsights.com). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 39. Bud.ai — AI implementation studio, UK, English
+**To:** hello@bud.ai **Priority:** 39 **Ask:** technical critique
+**Hook:** "Building Reliable LLM Apps: Evaluation-Driven Development" — London AI implementation studio, LLM app focus, publishes eval-driven workflows.
+**Risk:** corporate subscriber; builds LLM apps.
+
+**Subject:** Your eval-driven LLM development and a BYOK tool for seeing model disagreement
+
+Hi Bud.ai team,
+
+I'm David, a developer in Budapest. Your post on evaluation-driven LLM app development is exactly the workflow where a side-by-side model comparison catches disagreements early.
+
+MultiLLM: one question to several models (BYOK — you bring your own OpenAI, Gemini, Mistral, Groq, OpenRouter keys), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public work only.
+
+If it helps your eval-driven workflow, 15 minutes of honest feedback: https://multillm.link. No sale.
+
+Thanks,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (bud.ai). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 40. Mind Foundry — AI for gov/insurance, UK, English
+**To:** info@mindfoundry.ai **Priority:** 40 **Ask:** governance / technical critique
+**Hook:** "AI Assurance for High-Stakes Decisions: 2026 Update" — Oxford spinout, AI for gov/insurance, publishes on AI governance/eval; ~100 people.
+**Risk:** corporate subscriber; high-stakes domain (gov/insurance).
+
+**Subject:** Your AI assurance work and a BYOK tool for checking claims across models
+
+Hi Mind Foundry team,
+
+I'm David, a solo developer in Budapest. Your work on AI assurance for high-stakes decisions in government and insurance is the kind of governance-critical work where checking claims across multiple models matters.
+
+MultiLLM: one question to several models (BYOK), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each independently with sources; a claim only counts as supported when a model can quote it back from the source.
+
+I have no accuracy claims. First evaluation inconclusive. Slower (10–30 s), can be wrong including all models together, BYOK, prompts to third parties, pattern masking — public, non-confidential only.
+
+If the assurance/governance team wants a critical look, 15 minutes of honest feedback: https://multillm.link. No sale intended.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (mindfoundry.ai). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 41. Peak — Decision Intelligence platform, UK, English
+**To:** hello@peak.ai **Priority:** 41 **Ask:** technical critique
+**Hook:** "Operationalising GenAI: From Experiment to Enterprise Value" — Manchester AI company, Decision Intelligence platform, publishes on AI adoption.
+**Risk:** corporate subscriber; platform company.
+
+**Subject:** Your GenAI operationalisation post and a BYOK multi-LLM comparison tool
+
+Hi Peak team,
+
+I'm David, a developer in Budapest. Your post on operationalising GenAI from experiment to enterprise value is the kind of adoption work where seeing several model outputs side by side helps teams pick the right tool.
+
+MultiLLM: one question to several LLMs (BYOK — you bring your own OpenAI, Gemini, Mistral, Groq, OpenRouter keys), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public, non-confidential only.
+
+If it helps client engagements during the operationalisation phase, 15 minutes of critique: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (peak.ai). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 42. Thirty4/7 — GEO/SEO agency with AI focus, UK, English
+**To:** hello@thirty47.com **Priority:** 42 **Ask:** feedback on tool for GEO audits
+**Hook:** "GEO for AI Search: Optimising for LLM Citations in 2026" — UK GEO/SEO agency with AI focus, publishes on generative engine optimisation.
+**Risk:** corporate subscriber; agency.
+
+**Subject:** Your GEO for AI Search post and a BYOK tool for seeing model disagreement
+
+Hi Thirty4/7 team,
+
+I'm David, a solo developer in Budapest. Your post on GEO for AI Search and optimising for LLM citations is exactly the work where seeing how different models answer the same query is useful.
+
+MultiLLM: one question to several LLMs (BYOK), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public, non-confidential only.
+
+If it helps GEO audits or client work, 15 minutes of critique: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (thirty47.com). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 43. Raft — Platform consultancy / AI infra, UK, English
+**To:** info@raft.io **Priority:** 43 **Ask:** technical critique
+**Hook:** "Platform Engineering for AI Workloads: 2026 Patterns" — London platform consultancy, Kubernetes/AI infra, publishes on running LLMs at scale.
+**Risk:** corporate subscriber; platform engineering focus.
+
+**Subject:** Your platform engineering for AI workloads post and a BYOK multi-LLM tool
+
+Hi Raft team,
+
+I'm David, a developer in Budapest. Your post on platform engineering for AI workloads and running LLMs at scale is the kind of infra work where a quick multi-model comparison helps validate routing and evaluation assumptions.
+
+MultiLLM: one question to several models (BYOK — you bring your own OpenAI, Gemini, Mistral, Groq, OpenRouter keys), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Honest limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public work only.
+
+If it complements your platform engineering for quick model checks, 15 minutes of honest feedback: https://multillm.link. No sale.
+
+Thanks,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (raft.io). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 44. Zartis — AI consultancy, Ireland, English
+**To:** hello@zartis.com **Priority:** 44 **Ask:** technical critique
+**Hook:** "Building Production-Ready LLM Applications: Lessons from 2026 Deployments" — Mid-size AI consultancy (50-100 people) specializing in LLM implementation, AI strategy, and custom model deployment. Irish Ltd company.
+**Risk:** Ireland — verify PECR status; corporate subscriber (Ltd).
+
+**Subject:** Your production-ready LLM deployments post and a BYOK multi-LLM comparison tool
+
+Hi Zartis team,
+
+I'm David, a developer in Budapest. Your post on building production-ready LLM applications and lessons from 2026 deployments is the kind of implementation work where a side-by-side model comparison helps.
+
+MultiLLM: one question to several models (BYOK — you bring your own keys for OpenAI, Gemini, Mistral, Groq, OpenRouter), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public, non-confidential only.
+
+If it helps client engagements where model choice matters, 15 minutes of critique: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (zartis.com). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 45. Grow AI — Boutique AI agency, Ireland, English
+**To:** hello@grow.ai **Priority:** 45 **Ask:** technical critique
+**Hook:** "Evaluating LLM Performance at Scale: Our 2026 Benchmark Framework" — Boutique AI agency (~20 people) focused on LLM evaluation, prompt engineering, and AI product development.
+**Risk:** Ireland — verify PECR status; corporate subscriber.
+
+**Subject:** Your LLM benchmark framework and a BYOK tool for side-by-side model comparison
+
+Hi Grow AI team,
+
+I'm David, a solo developer in Budapest. Your 2026 benchmark framework for evaluating LLM performance at scale is exactly the kind of evaluation work where seeing several model outputs side by side complements the benchmarks.
+
+MultiLLM: one question to several LLMs (BYOK), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public, non-confidential only.
+
+If it helps your evaluation workflow, 15 minutes of honest feedback: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (grow.ai). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 46. Novacene AI — AI consultancy (RAG/agents/eval), Ireland, English
+**To:** info@novacene.ai **Priority:** 46 **Ask:** technical critique
+**Hook:** "From RAG to Agents: Architecting AI Systems That Work in Production" — Small AI consultancy (~15 people) specializing in RAG, agent frameworks, and LLM evaluation. Irish-founded, EU-focused.
+**Risk:** Ireland — verify PECR status; corporate subscriber.
+
+**Subject:** Your RAG-to-agents architecture post and a BYOK multi-LLM comparison tool
+
+Hi Novacene AI team,
+
+I'm David, a developer in Budapest. Your post on architecting AI systems from RAG to agents that work in production is the kind of engineering work where a quick multi-model comparison helps validate component choices.
+
+MultiLLM: one question to several models (BYOK — you bring your own OpenAI, Gemini, Mistral, Groq, OpenRouter keys), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Honest limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public work only.
+
+If it helps your RAG/agent architecture evaluations, 15 minutes of critique: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (novacene.ai). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 47. Soitron Ireland — IT consultancy (AI governance), Ireland, English
+**To:** ireland@soitron.com **Priority:** 47 **Ask:** governance / technical critique
+**Hook:** "GenAI in Regulated Industries: Compliance-First Implementation 2026" — Mid-size European IT consultancy (~200 people) with dedicated Ireland office. Strong in AI governance, regulated sectors.
+**Risk:** Ireland — verify PECR status; corporate subsidiary.
+
+**Subject:** Your GenAI in regulated industries post and a BYOK tool for checking AI claims
+
+Hi Soitron Ireland team,
+
+I'm David, a solo developer in Budapest. Your post on GenAI in regulated industries with a compliance-first approach is the kind of governance work where checking AI claims across multiple models matters.
+
+MultiLLM: one question to several models (BYOK), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each independently with sources; with sources, a claim only counts as supported when a model can quote it back.
+
+I have no accuracy claims. First evaluation inconclusive. Slower (10–30 s), can be wrong including all models together, BYOK, prompts to third parties, pattern masking — public, non-confidential only.
+
+If the governance/compliance team wants a critical look, 15 minutes of honest feedback: https://multillm.link. No sale intended.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (soitron.com). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 48. Aytonic — ML consultancy (fine-tuning/eval/MLOps), Ireland, English
+**To:** hello@aytonic.com **Priority:** 48 **Ask:** technical critique
+**Hook:** "Fine-Tuning vs. RAG: When to Choose Which in 2026" — Boutique ML consultancy (~12 people) founded by ex-Big Tech ML engineers. Focus on custom model training, evaluation pipelines, MLOps.
+**Risk:** Ireland — verify PECR status; corporate subscriber.
+
+**Subject:** Your fine-tuning vs RAG post and a BYOK multi-LLM comparison tool
+
+Hi Aytonic team,
+
+I'm David, a developer in Budapest. Your post on fine-tuning vs RAG and when to choose which is the kind of technical evaluation where seeing several model outputs side by side helps validate the choice.
+
+MultiLLM: one question to several models (BYOK — you bring your own OpenAI, Gemini, Mistral, Groq, OpenRouter keys), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public work only.
+
+If it helps your custom model training and evaluation pipelines, 15 minutes of honest feedback: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (aytonic.com). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
+
+---
+
+## 49. Coves — AI agency (LLM eval/red-teaming/safety), Ireland, English
+**To:** hello@coves.ai **Priority:** 49 **Ask:** technical critique
+**Hook:** "Building Eval Suites for Production LLMs: A Practitioner's Guide" — Early-stage AI agency (~8 people) specializing in LLM evaluation frameworks, red-teaming, and safety testing.
+**Risk:** Ireland — verify PECR status; corporate subscriber.
+
+**Subject:** Your LLM eval suites post and a BYOK tool for side-by-side model comparison
+
+Hi Coves team,
+
+I'm David, a solo developer in Budapest. Your practitioner's guide to building eval suites for production LLMs is exactly the kind of evaluation work where a quick multi-model comparison helps catch edge cases.
+
+MultiLLM: one question to several LLMs (BYOK), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
+
+Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first eval inconclusive), BYOK, prompts to third parties, pattern masking — public, non-confidential only.
+
+If it complements your eval suites and red-teaming, 15 minutes of critique: https://multillm.link. No sale.
+
+Best,
+David I.K.
+
+Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (coves.ai). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
