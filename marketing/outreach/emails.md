@@ -352,13 +352,13 @@ David I.K.
 
 Tisztelt seohun.hu csapat!
 
-David vagyok, budapesti fejlesztő. A novemberi AI-keresőoptimalizálás cikketeket olvastam, ahol az 5 réteget írjátok, amin az AI-keresőkben a megjelenés múlik. Pontosan arra építettem egy eszközt, amit kipróbálásra kérnék.
+David vagyok, budapesti fejlesztő. Elolvastam a novemberi „AI keresőoptimalizálás: az 5 réteg, amin a megjelenés múlik" cikketeket, és a modellek közti eltérés pont az a probléma, amire egy kis eszközt építettem.
 
 A MultiLLM ugyanazt a kérdést egyszerre több AI-modellnek küldi el (alapból négynek), és mindegyik válaszát megmutatja egy összefésült válasz mellett, így látszik, hol térnek el egymástól. A „Check" módja egy szöveget állításokra bont, és több modell egymástól függetlenül ellenőrzi mindegyiket; ha forrásokat is megadsz, egy állítás csak akkor számít alátámasztottnak, ha egy modell idézni tudja a forrásból.
 
 Nem ígérek pontosságot: lassabb egyetlen modellnél (10–30 mp), tévedhet, akár az összes modell egyszerre, és az első kiértékelésem eredménytelen volt (túl kevés szolgáltató válaszolt). A kérdések külső modellszolgáltatókhoz mennek, a maszkolás mintaillesztés, tehát csak nyilvános, nem bizalmas anyagra való.
 
-Ha segít a AI-láthatóság auditjainál, próbáljátok ki egy saját, nem bizalmas ügyfélkérdésen, és mondjátok meg, hol hasznos és hol nem. 20 perc: https://multillm.link.
+Ha az AI-láthatósági auditoknál hasznát látnátok, próbáljátok ki egy saját, nem bizalmas ügyfélkérdésen, és mondjátok meg, hol hasznos és hol nem. 20 perc: https://multillm.link. Nem eladni szeretnék, hanem őszinte kritikát kérek.
 
 Köszönöm,
 David I.K.
@@ -377,13 +377,13 @@ Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi cél
 
 Tisztelt Qubit szerkesztőség!
 
-David vagyok, budapesti fejlesztő. A ma megjelent cikketek olvasásakor („Titkos nyelven tanulnak gondolkodni az AI-modellek...") gondoltam, hogy az olvasóitok érdekelhet egy gyakorlati eszköz ehhez a témához.
+David vagyok, budapesti fejlesztő. A december 10-i cikketeket olvastam („Titkos nyelven tanulnak gondolkodni az AI-modellek..."), és arra gondoltam, hogy az olvasóitokat érdekelhet egy gyakorlati eszköz ehhez a témához.
 
 A MultiLLM egy kérdést egyszerre több AI-modellnek küldi el, és mindegyik válaszát egymás mellett mutatja, egy összefésült válasszal együtt. A „Check" módja egy szöveget állításokra bont, és több modell függetlenül ellenőrzi őket; forrás megadásával csak az idézhető állítások számítanak alátámasztottnak.
 
-Korlátok: lassabb egyetlen modellnél (10–30 mp), tévedhet, nincs bizonyítékom a pontosságára, és a kérdések külső szolgáltatókhoz mennek, tehát bizalmas anyagra nem való. Az első kiértékelésem meg van állapítva (eredménytelen volt).
+Korlátok: lassabb egyetlen modellnél (10–30 mp), tévedhet, nincs bizonyítékom a pontosságára, és a kérdések külső szolgáltatókhoz mennek, tehát bizalmas anyagra nem való. Az első kiértékelésem eredménytelen volt, ezt nyilvánosan közzétettem.
 
-Ha a szerkesztőségtek úgy véli, hogy az olvasóitok érdeklődhetnek rá, szívesen küldök egy rövid bemutatót vagy egy szkicöt egy tesztkérdéshez: https://multillm.link. Nem fizetettplatzierung; csak egy szabad fejlesztő eszköze, amit ilyesmiért építettem.
+Ha úgy látjátok, hogy az olvasóitokat érdekelheti, szívesen küldök egy rövid bemutatót egy tesztkérdéssel: https://multillm.link. Nem fizetett megjelenést kérek; egy önálló fejlesztő eszköze, amit szeretnék, ha valaki kritikusan megnézne.
 
 Köszönöm az időtöket,
 David I.K.
@@ -427,7 +427,7 @@ Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi cél
 
 Szia Growww Digital csapat!
 
-David vagyok, budapesti fejlesztő. A ma megjelent "Sok AI-látogató, kevés pénz" cikketeket olvastam, és az AI-bevétel méréséről szóló gondolatok similarak ahhoz, amire az eszközöm épít.
+David vagyok, budapesti fejlesztő. Elolvastam a „Sok AI-látogató, kevés pénz" cikketeket, és az AI-bevétel mérése közel áll ahhoz a kérdéshez, amire az eszközöm épül: mikor higgyünk egy AI válaszának.
 
 A MultiLLM ugyanazt a kérdést egyszerre több modellnek küldi el, és a válaszokat egymás mellett mutatja egy összefésült verzióval. A különbségek azok a pontok, ahol az emberi ellenőrzés a legjobban megéri — és ahol a kockázat a legnagyobb. A „Check" módja egy vázlatot állításokra bont, és több modell függetlenül ellenőrzi őket.
 
@@ -483,7 +483,7 @@ A MultiLLM ugyanazt a kérdést egyszerre több modellnek küldi el, és mindegy
 
 Korlátok: lassabb (10–30 mp), tévedhet, nincs bizonyítékom a pontosságára, külső szolgáltatók, csak nyilvános anyagra való. Nem tanfolyami anyagtár, csak egy démó arra, miért kell mindent ellenőrizni.
 
-Ha egy órára beraknátok egy saját példára, szívesen megmutatom: https://multillm.link. Ingyenes oktatási használat, visszajelzésbenrésze.
+Ha egy órára beraknátok egy saját példára, szívesen megmutatom: https://multillm.link. Eladni nem szeretnék semmit, csak őszinte visszajelzést kérek.
 
 Köszönöm,
 David I.K.
@@ -1697,219 +1697,3 @@ David I.K.
 Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (coves.ai). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
 
 ---
-
-# Wave 3 — Hungarian prospects (13 Dec 2026)
-
-## 50. seohun.hu — SEO & AI agency
-**To:** seo@seohun.hu **Priority:** 50 **Ask:** feedback on tool for AI-search/GEO audits
-**Hook:** 21 Nov 2026 post "AI keresőoptimalizálás: az 5 réteg, amin a megjelenés múlik" — explicitly covers AI search optimisation layers. https://seohun.hu/hu_hu/csak-google-ra-optimalizalsz-akkor-negy-feluletbol-egyet-latsz/
-**Risk:** None flagged.
-
-**Tárgy:** Az AI-keresőoptimalizálás 5 rétege és egy eszköz, ami megmutatja, hol térnek el a modellek
-
-Tisztelt Seohun csapata,
-
-David vagyok, budapesti fejlesztő. A november 21-i cikketeket olvastam az AI keresőoptimalizálás 5 rétegéről, és gondoltam, hogy az eszközöm, ami egy kérdést több modellnek küld egyszerre, hasznos lehet nektek a GEO auditok során — ott, ahol azt nézitek, hogy ugyanarra a márkára vonatkozó kérdésre a különböző modellek mást válaszolnak.
-
-A MultiLLM: ugyanazt a kérdést elküldi OpenAI, Gemini, Mistral, Groq és OpenRouter modelljeinek (BYOK — a saját kulcsaidat használod), és mindegyik válaszát megmutatja egymás mellett, egy összefésült válasszal. Van egy "Check" mód is: beillesztett szöveget állításokra bont, és több modell ellenőrzi függetlenül mindegyiket forrásokkal.
-
-Korlátok: lassabb egyetlen modellnél (10–30 mp), tévedhet, akár az összes modell egyszerre, és nincs bizonyítékom a pontosságára. Az első kiértékelésem eredménytelen volt. A kérdések külső szolgáltatókhoz mennek, maszkolás csak mintaillesztés — tehát csak nyilvános, nem bizalmas anyagra való.
-
-Ha kipróbálnátok egy valós, nem bizalmas ügyfélmunkán, 20 percben megmutatom: https://multillm.link. Nem eladás, csak őszinte visszajelzés.
-
-Köszönöm,
-David I.K.
-
-Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi célú megkeresés; a címet a weboldalatokon találtam (seohun.hu). Jogalap: jogos érdek (GDPR 6. cikk (1) f)). Az adatot legfeljebb 30 napig őrzöm. Ha azt írjátok, hogy „nem kérek", többet nem írok, és a címet csak a tiltólistán tartom meg. Tiltakozási jog (GDPR 21. cikk) és tájékoztató: https://multillm.link/privacy.
-
----
-
-## 51. qubit.hu — Tech publication (Magyar Jeti Zrt.)
-**To:** szerk@qubit.hu **Priority:** 51 **Ask:** editorial review / reader tool suggestion
-**Hook:** 10 Dec 2026 article "Titkos nyelven tanulnak gondolkodni az AI-modellek..." — daily AI coverage, Hungarian-language tech readership. https://qubit.hu/2026/12/10/titkos-nyelven-tanulnak-gondolkodni-az-ai-modellek-igy-meg-konnyebben-kicsuszhatnak-az-ember-iranyitasa-alol
-**Risk:** Editorial address; pitch must be newsworthy, not promotional.
-
-**Tárgy:** A Qubit olvasóknak: egy ingyenes eszköz, ami megmutatja, hol térnek el az AI-modellek
-
-Tisztelt Qubit szerkesztőség,
-
-David vagyok, budapesti fejlesztő. A 12. 10-i cikketeket olvastam arról, hogyan fejlesztenek "titkos nyelvet" az AI-modellek — és pont ezt a jelenséget, hogy a modellek eltérően válaszolnak ugyanarra a kérdésre, teszi láthatóvá az eszközöm.
-
-A MultiLLM: egy kérdést vagy szöveget egyszerre több AI-modellnek küld (BYOK), és mindegyik válaszát megmutatja egy összefésült válasz mellett. A "Check" mód pedig állításokra bontja a szöveget, és több modell ellenőrzi őket forrásokkal.
-
-Nincs pontosság-becslésem: az első kiértékelés eredménytelen volt. Lassabb (10–30 mp), tévedhet, és a kérdések külső szolgáltatókhoz mennek — csak nyilvános anyag.
-
-Ha az olvasóitoknak hasznos lenne egy "modellek összehasonlítása" eszköz, írok egy rövid tesztcikket egy valós kérdéssel: https://multillm.link. Nincs fizetett elhelyezés, ingyenes eszköz egy egyéni fejlesztőtől.
-
-Üdvözlettel,
-David I.K.
-
-Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi célú megkeresés; a címet a weboldalatokon találtam (qubit.hu). Jogalap: jogos érdek (GDPR 6. cikk (1) f)). Az adatot legfeljebb 30 napig őrzöm. Ha azt írjátok, hogy „nem kérek", többet nem írok, és a címet csak a tiltólistán tartom meg. Tiltakozási jog (GDPR 21. cikk) és tájékoztató: https://multillm.link/privacy.
-
----
-
-## 52. nrc.hu — Market research & consulting
-**To:** piackutatas@nrc.hu **Priority:** 52 **Ask:** feedback on tool for AI-moderated research
-**Hook:** 4 Nov 2026 post "Mikor bízzuk a vásárlást egy AI-ügynökre?" — runs AI-moderated interviews, builds proprietary research software. https://nrc.hu/nrc-hirek/mikor-bizzuk-a-vasarlast-egy-ai-ugynokre/
-**Risk:** B2B research firm — may view MultiLLM as competitor or buyer.
-
-**Tárgy:** AI-moderált interjúk és egy eszköz a modellválaszok ellenőrzésére
-
-Tisztelt NRC csapata,
-
-David vagyok, budapesti fejlesztő. A november 4-es cikketeket olvastam arról, mikor bízzuk a vásárlást egy AI-ügynökre, és látom, hogy AI-moderált interjúkat futtattok és saját kutatószoftvert építetek.
-
-Építettem egy eszközt (MultiLLM), ami ugyanazt a kérdést több modellnek küldi egyszerre, és megmutatja mindegyik válaszát — így látszik, hol térnek el. A "Check" mód beillesztett szöveget állításokra bont, és több modell ellenőrzi függetlenül mindegyiket forrásokkal.
-
-Fontos korlátok: lassabb (10–30 mp), tévedhet, nincs pontosság-becslésem (az első futás eredménytelen), és a kérdések külső szolgáltatókhoz mennek — csak nyilvános, nem bizalmas anyagra való.
-
-Ha a kutatásotokban segít, ahol a modellválaszok megbízhatóságát kell ítélni, 20 percben megmutatom egy saját példátokon: https://multillm.link. Csak visszajelzésre lennék kíváncsi.
-
-Köszönöm,
-David I.K.
-
-Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi célú megkeresés; a címet a weboldalatokon találtam (nrc.hu). Jogalap: jogos érdek (GDPR 6. cikk (1) f)). Az adatot legfeljebb 30 napig őrzöm. Ha azt írjátok, hogy „nem kérek", többet nem írok, és a címet csak a tiltólistán tartom meg. Tiltakozási jog (GDPR 21. cikk) és tájékoztató: https://multillm.link/privacy.
-
----
-
-## 53. growwwdigital.com — Performance marketing (SEO/PPC/analytics)
-**To:** contact@growwwdigital.com **Priority:** 53 **Ask:** feedback on tool for AI revenue attribution
-**Hook:** 13 Dec 2026 post "Sok AI-látogató, kevés pénz: hol keletkezik valójában az AI-bevétel?" — multiple 2026 posts on AI revenue, AI in email marketing. https://www.growwwdigital.com/hu/sok-ai-latogato-keves-penz/
-**Risk:** Performance-marketing focus; may prioritize ROI tools over eval platforms.
-
-**Tárgy:** "Sok AI-látogató, kevés pénz" — és egy eszköz, ami megmutatja, mit mondanak a modellek
-
-Tisztelt Growww Digital csapata,
-
-David vagyok, budapesti fejlesztő. A ma megjelent cikketeket olvastam az AI-bevétel forrásairól, és az AI az e-mail marketingben — ezek a témák olyanok, ahol az ügyfeletek már kérdezik, mit mondanak a különböző modellek a márkájukról.
-
-A MultiLLM: ugyanazt a kérdést több modellnek küldi egyszerre (BYOK), mindegyik válaszát megmutatja egymás mellett. A "Check" mód pedig egy szöveget állításokra bont, és több modell ellenőrzi függetlenül forrásokkal.
-
-Korlátok: lassabb (10–30 mp), tévedhet, nincs pontosság-becslésem, külső szolgáltatók — csak nyilvános anyag.
-
-Ha a GEO/AI-láthatóság auditoknál vagy ügyfél-jelentésekben segít, 20 percben megmutatom: https://multillm.link. Nincs eladás, csak visszajelzés.
-
-Üdvözlettel,
-David I.K.
-
-Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi célú megkeresés; a címet a weboldalatokon találtam (growwwdigital.com). Jogalap: jogos érdek (GDPR 6. cikk (1) f)). Az adatot legfeljebb 30 napig őrzöm. Ha azt írjátok, hogy „nem kérek", többet nem írok, és a címet csak a tiltólistán tartom meg. Tiltakozási jog (GDPR 21. cikk) és tájékoztató: https://multillm.link/privacy.
-
----
-
-## 54. comlab.hu — Integrated communications (PR, content, digital)
-**To:** hello@comlab.hu **Priority:** 54 **Ask:** feedback on tool for AI visibility measurement
-**Hook:** 24 Sep 2026 post "AI visibility a gyakorlatban: hogyan lesz az AI-láthatóságból mérhető kommunikációs feladat?" — explicitly publishes on AI visibility measurement and AEO. https://comlab.hu/ai-visibility-meres-kommunikacio/
-**Risk:** Agency — may want case studies, not tools.
-
-**Tárgy:** Az AI-láthatóság mérhetővé tétele és egy eszköz a modell-eltérésekhez
-
-Tisztelt Comlab csapata,
-
-David vagyok, budapesti fejlesztő. A szeptember 24-es cikketeket olvastam az AI-láthatóság mérhető kommunikációs feladattá válásáról, és az AEO (Answer Engine Optimization) témakörben gondoltam, hogy az eszközöm segíthet.
-
-A MultiLLM: egy kérdést több modellnek küld egyszerre (BYOK), és megmutatja mindegyik választ egymás mellett — így látszik, hol térnek el a modellek egy márka vagy téma esetén. A "Check" mód állításokra bontja a vázlatot, és több modell ellenőrzi függetlenül forrásokkal.
-
-Fontos: lassabb (10–30 mp), tévedhet, nincs pontosság-becslésem, külső szolgáltatók — csak nyilvános anyag.
-
-Ha az AEO/GEO munkátokban segít, 20 percben megmutatom egy saját példátokon: https://multillm.link. Csak őszinte visszajelzésre lennék kíváncsi.
-
-Köszönöm,
-David I.K.
-
-Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi célú megkeresés; a címet a weboldalatokon találtam (comlab.hu). Jogalap: jogos érdek (GDPR 6. cikk (1) f)). Az adatot legfeljebb 30 napig őrzöm. Ha azt írjátok, hogy „nem kérek", többet nem írok, és a címet csak a tiltólistán tartom meg. Tiltakozási jog (GDPR 21. cikk) és tájékoztató: https://multillm.link/privacy.
-
----
-
-## 55. cubixedu.com — IT & data science training (Cubix Institute)
-**To:** info@cubixedu.com **Priority:** 55 **Ask:** free classroom use + feedback
-**Hook:** 4 Dec 2026 post "Data scientist feladatai manapság avagy mi marad az embernél az AI mellett?" — runs hands-on AI agent/security/deep-learning courses, corporate B2B arm. https://cubixedu.com/blog/data-scientist-feladatai-ai-fizetes-karrier/
-**Risk:** Training provider — may want partnership, not SaaS.
-
-**Tárgy:** Az adatkutatók feladatai az AI korszakban — és egy ingyenes szemléltető az órátokhoz
-
-Tisztelt Cubix csapata,
-
-David vagyok, budapesti fejlesztő. A december 4-es cikketeket olvastam arról, mi marad az embernél az AI mellett, és látom, hogy gyakorlati AI agent/biztonság/Deep Learning kurzusokat futtattok vállalati B2B oldallal is.
-
-Építettem egy eszközt (MultiLLM), ami ugyanazt a kérdést egyszerre 4 modellnek küldi, és mindegyik választ megmutatja egymás mellett — így a hallgatók látják, hol térnek el a modellek. A "Check" mód pedig beillesztett szöveget állításokra bont, és több modell ellenőrzi függetlenül forrásokkal.
-
-Nem eladni szeretnék: ingyenes osztálytermi használatra gondoltam (nem helyettesíti a tanult eszközöket, csak szemlélteti a modell-eltéréseket). Korlátok: lassabb (10–30 mp), tévedhet, nincs pontosság-becslésem, külső szolgáltatók — diákok ne írjanak bele személyes adatot.
-
-Ha érdekel, 20 percben megmutatom egy saját óra-példátokon: https://multillm.link.
-
-Köszönöm,
-David I.K.
-
-Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi célú megkeresés; a címet a weboldalatokon találtam (cubixedu.com). Jogalap: jogos érdek (GDPR 6. cikk (1) f)). Az adatot legfeljebb 30 napig őrzöm. Ha azt írjátok, hogy „nem kérek", többet nem írok, és a címet csak a tiltólistán tartom meg. Tiltakozási jog (GDPR 21. cikk) és tájékoztató: https://multillm.link/privacy.
-
----
-
-## 56. digitalhungary.hu — Digital business publication (Digital Hungary)
-**To:** media@mediahungary.hu **Priority:** 56 **Ask:** editorial coverage / reader tool suggestion
-**Hook:** 12 Dec 2026 article "Magyar AI-megoldás a kínai filmsorozat-gyártás szívében" — daily SME/tech coverage, recent AI award piece. https://www.digitalhungary.hu/media/magyar-ai-megoldas-a-kinai-filmsorozat-gyartas-sziveben-dijat-nyert-az-e-group-coios-alapu-platformja/80700/
-**Risk:** Broad business publication; AI is one beat among many.
-
-**Tárgy:** A magyar AI-megoldásokról szóló cikkek és egy ingyenes olvasó-eszköz
-
-Tisztelt Digital Hungary szerkesztőség,
-
-David vagyok, budapesti fejlesztő. A december 12-es cikketeket olvastam a kínai filmsorozat-gyártásban használt magyar AI platformról — és gondoltam, hogy az olvasóitoknak érdekes lehet egy eszköz, amivel ők maguk is összehasonlíthatják a modellek válaszait.
-
-A MultiLLM: egy kérdést több modellnek küld egyszerre (BYOK — a saját kulcsaiddal), és mindegyik választ megmutatja egy összefésült válasz mellett. A "Check" mód állításokra bontja a szöveget, és több modell ellenőrzi függetlenül forrásokkal.
-
-Nincs pontosság-becslésem (az első futás eredménytelen), lassabb (10–30 mp), külső szolgáltatók — csak nyilvános anyag.
-
-Ha az olvasóitoknak írnál egy rövid tesztcikket egy valós kérdéssel, ingyenesen: https://multillm.link. Nincs fizetett elhelyezés.
-
-Üdvözlettel,
-David I.K.
-
-Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi célú megkeresés; a címet a weboldalatokon találtam (digitalhungary.hu). Jogalap: jogos érdek (GDPR 6. cikk (1) f)). Az adatot legfeljebb 30 napig őrzöm. Ha azt írjátok, hogy „nem kérek", többet nem írok, és a címet csak a tiltólistán tartom meg. Tiltakozási jog (GDPR 21. cikk) és tájékoztató: https://multillm.link/privacy.
-
----
-
-## 57. dailynewshungary.com — English-language Hungarian news
-**To:** info@dailynewshungary.com **Priority:** 57 **Ask:** editorial coverage / reader tool suggestion
-**Hook:** 13 Dec 2026 article "Google reveals Hungary's biggest search trends of 2026" — English-language reach, covers search/AI trends, expat/investor audience. https://dailynewshungary.com/hungary-google-search-trends-2026/
-**Risk:** General news; AI is occasional topic.
-
-**Subject:** For your readers: a free tool to compare AI model outputs side by side
-
-Dear Daily News Hungary team,
-
-I'm David, a developer in Budapest. I read your article today on Google revealing Hungary's biggest search trends of 2026 — and since you cover search and AI trends for an English-speaking expat/investor audience, I thought your readers might find a tool useful that lets them compare several AI models' answers side by side.
-
-MultiLLM: one question to several LLMs (BYOK — you bring your own OpenAI, Gemini, Mistral, Groq, OpenRouter keys), each answer beside one merged answer. A "Check" mode splits a draft into claims and has several models verify each with sources.
-
-Limits: slower (10–30 s), can be wrong including all models together, no accuracy evidence (first evaluation inconclusive), BYOK, prompts to third parties, pattern masking — public, non-confidential only.
-
-If your readers would try it, I can write a short test piece with a real question about Hungary: https://multillm.link. No paid placement; just a free tool from a solo builder.
-
-Thanks,
-David I.K.
-
-Sender: David I.K., MultiLLM, Budapest, Hungary. This is a one-off commercial message; I found your address on your website (dailynewshungary.com). Legal basis: legitimate interest (GDPR Art. 6(1)(f)). I keep the address for at most 30 days. Reply "no thanks" and I will not write again, keeping the address only on a suppression list. Right to object (GDPR Art. 21) and notice: https://multillm.link/privacy.
-
----
-
-## 58. brandfizz.hu — Employer branding agency
-**To:** hello@brandfizz.hu **Priority:** 58 **Ask:** feedback on tool for AI-powered employer brand content
-**Hook:** 2026 homepage feature "Adatvezérelt vezetői döntéshozatal és mesterséges intelligencia: nemzetközi aranydíjat nyert a magyar fejlesztésű Brandfizz Sparklio digitális adatdashboard" — won international award for AI-powered dashboard. https://brandfizz.hu/
-**Risk:** Niche employer-branding focus; may not need multi-LLM eval.
-
-**Tárgy:** A nemzetközi aranydíjas Sparklio dashboardotok és egy eszköz a modell-eltérésekhez
-
-Tisztelt Brandfizz csapata,
-
-David vagyok, budapesti fejlesztő. A honlapotokon olvastam, hogy a Sparklio digitális adatdashboard nemzetközi aranydíjat nyert az adatvezérelt döntéshozatal és az AI kombinációjáért — és gondoltam, hogy ahol AI-modelleket használtok tartalomgeneráláshoz vagy elemzéshez, ott a modell-eltérések láthatósága segíthet.
-
-A MultiLLM: ugyanazt a kérdést több modellnek küldi egyszerre (BYOK), és megmutatja mindegyik választ egymás mellett. A "Check" mód pedig beillesztett szöveget állításokra bont, és több modell ellenőrzi függetlenül forrásokkal.
-
-Korlátok: lassabb (10–30 mp), tévedhet, nincs pontosság-becslésem, külső szolgáltatók — csak nyilvános anyag.
-
-Ha az employer branding AI-tartalmaknál vagy jelentéseknél segít, 20 percben megmutatom: https://multillm.link. Csak visszajelzésre lennék kíváncsi.
-
-Köszönöm,
-David I.K.
-
-Feladó: David I.K., MultiLLM, Budapest, Hungary. Ez egyszeri, kereskedelmi célú megkeresés; a címet a weboldalatokon találtam (brandfizz.hu). Jogalap: jogos érdek (GDPR 6. cikk (1) f)). Az adatot legfeljebb 30 napig őrzöm. Ha azt írjátok, hogy „nem kérek", többet nem írok, és a címet csak a tiltólistán tartom meg. Tiltakozási jog (GDPR 21. cikk) és tájékoztató: https://multillm.link/privacy.
