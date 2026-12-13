@@ -51,7 +51,7 @@ export default function Image() {
           <div style={{ fontSize: 72, fontWeight: 700, color: "white" }}>MultiLLM</div>
         </div>
         <div style={{ fontSize: 34, color: "rgba(255,255,255,0.9)", textAlign: "center", padding: "0 80px" }}>
-          One prompt. Multiple LLMs. The best answer, automatically selected.
+          One prompt, several LLMs, one scored and merged answer. Bring your own provider keys.
         </div>
       </div>
     ),

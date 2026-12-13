@@ -483,7 +483,7 @@ export default function HomePage() {
               </div>
               <StageProgress stage={streamStage} />
               {streamingAnswer && (
-                <div className="mt-4 prose prose-neutral max-w-none">
+                <div className="mt-4 prose prose-neutral max-w-none break-words [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto">
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingAnswer}</ReactMarkdown>
                 </div>
               )}
@@ -503,7 +503,7 @@ export default function HomePage() {
             className="mx-auto max-w-3xl px-4 pt-10 sm:px-6"
           >
             <div className="surface p-6 sm:p-8">
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold tracking-tight text-ink-700">Answer</h2>
                 <div className="flex items-center gap-2">
                   <span className="rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 font-mono text-xs text-ink-500">
@@ -516,7 +516,7 @@ export default function HomePage() {
                   />
                 </div>
               </div>
-              <div className="prose prose-neutral mb-6 max-w-none">
+              <div className="prose prose-neutral mb-6 max-w-none break-words [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{result.answer}</ReactMarkdown>
               </div>
 
@@ -624,7 +624,7 @@ export default function HomePage() {
               href="#try-it"
               className="btn bg-[#ededed] text-[#0a0a0a] hover:bg-[#d4d4d4]"
             >
-              Try it free
+              Try with your keys
               <ArrowRight className="h-4 w-4" />
             </a>
             <Link href="/docs" className="btn border border-[rgb(255_255_255/0.2)] text-[#ededed] hover:bg-[rgb(255_255_255/0.08)]">
@@ -632,7 +632,7 @@ export default function HomePage() {
             </Link>
           </div>
           <p className="mt-5 text-sm text-[#a1a1a1]">
-            Free to try, no account needed. Looking at Pro or Enterprise?{" "}
+            Bring your own provider keys (you pay providers directly). No MultiLLM keys, no free tier.{" "}
             <Link href="/pricing" className="text-[#ededed] underline underline-offset-2">
               See pricing
             </Link>

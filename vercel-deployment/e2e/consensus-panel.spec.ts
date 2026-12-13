@@ -78,13 +78,12 @@ test.describe("consensus panel", () => {
     await expect(page.getByText("Top score", { exact: true })).toBeVisible();
 
     const toggle = page.getByRole("button", { name: /See all model answers/ });
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // Open by default so every model's answer and score sits under the merged answer.
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     // Headline and score range are computed from the candidates, not invented.
     await expect(toggle).toContainText("2 answers from 2 providers · 1 failed");
     await expect(toggle).toContainText("scores 62%–81%");
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByText("Google Gemini", { exact: false }).first()).toBeVisible();
     await expect(page.getByText("Mistral").first()).toBeVisible();
     await expect(page.getByText("mode: fast · category: analysis")).toBeVisible();
@@ -100,12 +99,13 @@ test.describe("consensus panel", () => {
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
 
   test("the score meters expose their values to assistive tech", async ({ page }) => {
     await mockEnsemble(page);
     await ask(page, "Compare REST and gRPC");
-    await page.getByRole("button", { name: /See all model answers/ }).click();
 
     const sources = page.getByRole("meter", { name: "Sources score" }).first();
     await expect(sources).toHaveAttribute("aria-valuenow", "62");

@@ -95,7 +95,7 @@ function CandidateCard({ candidate, rank }: { candidate: Candidate; rank: number
 }
 
 export default function ConsensusPanel({ candidates, failures, routing }: Props) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const summary = summarizeConsensus(candidates, failures);
 
   if (summary.answered === 0 && summary.failed === 0) return null;

@@ -26,6 +26,7 @@ const COLUMNS: { title: string; links: { href: string; label: string; external?:
     title: "Company",
     links: [
       { href: `mailto:${CONTACT_EMAIL}`, label: "Contact", external: true },
+      { href: "/terms", label: "Terms" },
       { href: "/privacy", label: "Privacy" },
       { href: "/legal/subprocessors", label: "Subprocessors" },
       { href: "/legal/dpa", label: "Draft DPA" },

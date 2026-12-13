@@ -14,7 +14,7 @@ export default function PricingPage() {
       <div className="text-center mb-12">
         <h1 className="text-4xl font-bold text-slate-900 mb-4">Simple, usage-based pricing</h1>
         <p className="text-slate-600 max-w-2xl mx-auto">
-          Start free, no account needed. Upgrade when you need more volume or team features --
+          Start free with your own provider keys. Upgrade when you need more volume or team features --
           every plan change goes to a real person, not a checkout form.
         </p>
       </div>
@@ -51,7 +51,7 @@ export default function PricingPage() {
                 href="/#try-it"
                 className="text-center px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-900 rounded-xl font-semibold transition-colors"
               >
-                Try it free
+                Try with your keys
               </Link>
             ) : (
               <a

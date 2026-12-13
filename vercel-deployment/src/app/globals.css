@@ -63,6 +63,9 @@
 
   body {
     @apply bg-white text-ink-700 antialiased;
+    /* Safety net against sideways scrolling on phones; `clip` (unlike
+       `hidden`) doesn't create a scroll container, so sticky headers work. */
+    overflow-x: clip;
   }
 
   ::selection {

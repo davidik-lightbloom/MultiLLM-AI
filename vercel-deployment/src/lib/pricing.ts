@@ -68,7 +68,7 @@ export const TIERS: Tier[] = [
       `${RATE_LIMITS.enterprise} requests/min rate limit`,
       "Multi-tenant client projects",
       "Team seats with shared keys/history",
-      "Deep Review cross-checking",
+      "Deep Review cross-checking (2nd-pass confidence scoring)",
       "Dedicated onboarding",
       "Custom contract & DPA",
     ],

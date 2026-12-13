@@ -9,6 +9,7 @@ const STAGES = [
   { id: "querying_models", label: "Query models" },
   { id: "scoring_candidates", label: "Score candidates" },
   { id: "synthesizing", label: "Synthesize" },
+  { id: "deep_review", label: "Deep Review" },
 ] as const;
 
 interface Props {
@@ -25,13 +26,15 @@ export default function StageProgress({ stage }: Props) {
     return () => clearInterval(id);
   }, []);
 
-  // deep_review comes after synthesis, so every listed stage is already done.
-  const activeIndex = stage === "deep_review" ? STAGES.length : Math.max(0, STAGES.findIndex((s) => s.id === stage));
+  // Deep Review only runs for some queries, so its step appears once the
+  // server reports it instead of sitting there forever on ordinary queries.
+  const stages = STAGES.filter((s) => s.id !== "deep_review" || stage === "deep_review");
+  const activeIndex = Math.max(0, stages.findIndex((s) => s.id === stage));
 
   return (
     <div className="mb-4" role="status" aria-live="polite">
       <ol className="flex items-center gap-2 font-mono text-xs">
-        {STAGES.map((s, i) => {
+        {stages.map((s, i) => {
           const done = i < activeIndex;
           const active = i === activeIndex;
           return (

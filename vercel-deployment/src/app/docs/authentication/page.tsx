@@ -10,7 +10,7 @@ export default function AuthenticationDocs() {
   return (
     <>
       <h1>Authentication</h1>
-      <p className="lead">Send your API key as a bearer token. Without one, your request runs as an anonymous visitor.</p>
+      <p className="lead">Send your API key as a bearer token. Without one, your request runs as an anonymous visitor, which gets no answer until it has provider keys.</p>
 
       <CodeTabs samples={[{ label: "Header", code: "Authorization: Bearer mllm_pro_3f9c…" }]} />
 
@@ -53,8 +53,8 @@ export default function AuthenticationDocs() {
 
       <h2 id="session">Dashboard sessions and anonymous use</h2>
       <p>
-        The website calls the same endpoint using your signed-in session cookie, with no key. Anonymous requests need
-        nothing at all and are meant for trying the product out.
+        The website calls the same endpoint using your signed-in session cookie, with no key. Anonymous requests are accepted, but with
+        no provider keys of their own they get <code>402</code> <code>NO_PROVIDER_KEYS</code>. Sign up and add at least one provider key to get an answer.
       </p>
 
       <h2 id="safety">Keeping keys safe</h2>

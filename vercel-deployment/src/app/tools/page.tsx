@@ -15,7 +15,7 @@ export default function ToolsIndex() {
       <h1 className="text-3xl font-semibold tracking-tight text-ink-700">Start with a task, not a blank box.</h1>
       <p className="mt-2 max-w-2xl text-ink-500">
         Each tool asks a few focused questions and sends one well-formed prompt to several models at once. You get the
-        merged answer, and you can open every model&apos;s own answer to see where they differ. No account needed.
+        merged answer, and you can open every model&apos;s own answer to see where they differ. You need a free account and at least one provider key of your own.
       </p>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-3">

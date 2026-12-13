@@ -62,10 +62,11 @@ export default function DocsHome() {
         source support, bias and clarity, and merges the best parts into a single cited answer.
       </p>
 
-      <h2 id="try">1. Try it without an account</h2>
+      <h2 id="try">1. What an anonymous request gets</h2>
       <p>
         The endpoint accepts anonymous requests, limited to 3 per minute per IP and a shared daily cap across all
-        anonymous traffic. No key, no signup:
+        anonymous traffic. MultiLLM runs on your own provider keys, so with no account an anonymous request is
+        answered with <code>402</code> <code>NO_PROVIDER_KEYS</code> and nothing is called:
       </p>
       <CodeTabs
         samples={[

@@ -22,7 +22,7 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-ink-200 bg-white/80 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-8">
+        <div className="flex min-w-0 items-center gap-8">
           <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight text-ink-700">
             <span
               aria-hidden
@@ -51,12 +51,13 @@ export default function Header() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Tools/Docs stay reachable on phones, where the nav above is hidden. */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {/* Tools/Docs stay reachable on phones, where the nav above is hidden.
+              Docs drops out below 360px so the row never outgrows the screen. */}
           <Link href="/tools" className="px-2 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:hidden">
             Tools
           </Link>
-          <Link href="/docs" className="px-2 py-1.5 text-sm text-ink-500 hover:text-ink-700 sm:hidden">
+          <Link href="/docs" className="hidden px-2 py-1.5 text-sm text-ink-500 hover:text-ink-700 min-[360px]:inline-block sm:hidden">
             Docs
           </Link>
           <ThemeToggle />
@@ -72,7 +73,7 @@ export default function Header() {
                 Sign in
               </Link>
               <Link href="/#try-it" className="btn-primary">
-                Try it free
+                Try with your keys
               </Link>
             </>
           )}

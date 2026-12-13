@@ -14,7 +14,7 @@ import { SITE_URL, GOOGLE_SITE_VERIFICATION } from "@/lib/siteUrl";
 const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
-const DESCRIPTION = "One prompt. Multiple LLMs. The best answer, automatically selected.";
+const DESCRIPTION = "One prompt, several LLMs, one scored and merged answer. Bring your own provider keys.";
 
 export const metadata: Metadata = {
   // Drives every canonical and OpenGraph URL on the site. See lib/siteUrl.ts

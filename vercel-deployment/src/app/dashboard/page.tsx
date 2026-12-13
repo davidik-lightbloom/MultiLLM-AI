@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Zap, BarChart2, Key, Briefcase, Shield, Clock, Sparkles } from "lucide-react";
+import { Zap, BarChart2, Key, Briefcase, Shield, Clock, Sparkles, History, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import DashboardHeader from "@/components/layout/dashboard-header";
-import { TIERS as SUBSCRIPTION_TIERS, formatPrice } from "@/lib/pricing";
+import { TIERS as SUBSCRIPTION_TIERS, formatPrice, type PlanId } from "@/lib/pricing";
 import { EmptyState } from "@/components/ui/empty-state";
 
 const quickActions = [
@@ -24,19 +24,37 @@ interface Totals {
   avgLatencyMs: number;
 }
 
+interface RecentQuery {
+  id: string;
+  prompt: string;
+  top_provider: string | null;
+  confidence_score: number | null;
+  latency_ms: number | null;
+  estimated_cost_usd: number | null;
+  created_at: string;
+}
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const userId = user?.id || "";
   const [totals, setTotals] = useState<Totals>({ totalQueries: 0, avgAccuracy: 0, totalCarbonSaved: 0, avgLatencyMs: 0 });
+  const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
     (async () => {
       try {
-        const res = await fetch("/api/analytics");
-        const json = await res.json();
-        if (json.totals) setTotals(json.totals);
+        const [analyticsRes, queriesRes] = await Promise.all([
+          fetch("/api/analytics"),
+          fetch("/api/queries?limit=5"),
+        ]);
+        const [analyticsJson, queriesJson] = await Promise.all([
+          analyticsRes.json(),
+          queriesRes.json(),
+        ]);
+        if (analyticsJson.totals) setTotals(analyticsJson.totals);
+        if (queriesJson.queries) setRecentQueries(queriesJson.queries);
       } catch {
         // leave defaults
       } finally {
@@ -53,6 +71,10 @@ export default function DashboardPage() {
     { label: "CO₂ Saved", value: `${totals.totalCarbonSaved}g`, icon: Shield, color: "text-emerald-600", bg: "bg-emerald-100" },
     { label: "Ensemble Accuracy", value: `${totals.avgAccuracy}%`, icon: BarChart2, color: "text-orange-600", bg: "bg-orange-100" },
   ];
+
+  const userPlan = (user?.profile?.plan || "free") as PlanId;
+  const userRank = SUBSCRIPTION_TIERS.findIndex((t) => t.id === userPlan);
+  const currentFeatures = SUBSCRIPTION_TIERS[userRank]?.features ?? [];
 
   return (
     <ProtectedRoute>
@@ -127,6 +149,59 @@ export default function DashboardPage() {
             )}
           </motion.section>
 
+          {/* Recent Queries */}
+          {loaded && recentQueries.length > 0 && (
+            <motion.section
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.15 }}
+              className="mb-8"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-2xl font-bold text-slate-900">Recent Queries</h2>
+                <Link
+                  href="/dashboard/history"
+                  className="text-sm text-ink-600 hover:text-ink-700 flex items-center gap-1"
+                >
+                  View all <History className="h-4 w-4" />
+                </Link>
+              </div>
+              <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                <ul className="divide-y divide-slate-100">
+                  {recentQueries.map((q) => (
+                    <li key={q.id} className="p-4 hover:bg-slate-50 transition-colors">
+                      <div className="flex items-start gap-3">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-slate-900 truncate font-medium">{q.prompt}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                            <span className="font-mono">{q.top_provider || "—"}</span>
+                            {q.confidence_score !== null && (
+                              <span>Confidence: {(q.confidence_score * 100).toFixed(0)}%</span>
+                            )}
+                            {q.latency_ms !== null && <span>{(q.latency_ms / 1000).toFixed(2)}s</span>}
+                            {q.estimated_cost_usd !== null && q.estimated_cost_usd > 0 && (
+                              <span>${q.estimated_cost_usd.toFixed(4)}</span>
+                            )}
+                            <time dateTime={q.created_at} className="whitespace-nowrap">
+                              {new Date(q.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                            </time>
+                          </div>
+                        </div>
+                        <Link
+                          href="/dashboard/history"
+                          className="shrink-0 text-ink-500 hover:text-ink-700"
+                          title="View details"
+                        >
+                          <ExternalLink className="h-5 w-5" />
+                        </Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </motion.section>
+          )}
+
           {/* Quick Actions */}
           <motion.section
             initial={{ opacity: 0, y: 20 }}
@@ -163,50 +238,69 @@ export default function DashboardPage() {
           >
             <h2 className="text-2xl font-bold text-slate-900 mb-6">Your Plan</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {SUBSCRIPTION_TIERS.map((tier) => (
-                <motion.div
-                  key={tier.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.4 }}
-                  className={`relative rounded-2xl p-6 border-2 transition-all ${
-                    tier.id === user?.profile?.plan
-                      ? "border-ink-500 bg-ink-50 shadow-lg shadow-ink-100"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  {tier.id === user?.profile?.plan && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-ink-600 text-white px-3 py-1 rounded-full text-sm font-medium">
-                      Current Plan
-                    </div>
-                  )}
-                  <div className="text-center mb-6">
-                    <h3 className="text-2xl font-bold text-slate-900">{tier.name}</h3>
-                    <div className="flex items-center justify-center gap-1 mt-2">
-                      <span className="text-4xl font-bold text-slate-900">{formatPrice(tier.price)}</span>
-                      <span className="text-slate-500 mt-4">/month</span>
-                    </div>
-                  </div>
-                  <ul className="space-y-3 mb-6">
-                    {tier.features.map((feature) => (
-                      <li key={feature} className="flex items-center gap-2 text-slate-600">
-                        <span className="w-5 h-5 text-ink-600">✓</span>
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link
-                    href="/dashboard/billing"
-                    className={`block text-center w-full py-3 rounded-xl font-semibold transition-colors ${
-                      tier.id === user?.profile?.plan
-                        ? "bg-slate-200 text-slate-600 cursor-not-allowed pointer-events-none"
-                        : "bg-ink-600 text-white hover:bg-ink-700"
+              {SUBSCRIPTION_TIERS.map((tier) => {
+                const isCurrent = tier.id === userPlan;
+                const isUpgrade = SUBSCRIPTION_TIERS.findIndex((t) => t.id === tier.id) > userRank;
+
+                return (
+                  <motion.div
+                    key={tier.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.4 }}
+                    className={`relative rounded-2xl p-6 border-2 transition-all ${
+                      isCurrent
+                        ? "border-ink-500 bg-ink-50 shadow-lg shadow-ink-100"
+                        : "border-slate-200 hover:border-slate-300"
                     }`}
                   >
-                    {tier.id === user?.profile?.plan ? "Current Plan" : tier.price === 0 ? "Manage Plan" : "Upgrade"}
-                  </Link>
-                </motion.div>
-              ))}
+                    {isCurrent && (
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-ink-600 text-white px-3 py-1 rounded-full text-sm font-medium">
+                        Current Plan
+                      </div>
+                    )}
+                    <div className="text-center mb-6">
+                      <h3 className="text-2xl font-bold text-slate-900">{tier.name}</h3>
+                      <div className="flex items-center justify-center gap-1 mt-2">
+                        <span className="text-4xl font-bold text-slate-900">{formatPrice(tier.price)}</span>
+                        <span className="text-slate-500 mt-4">/month</span>
+                      </div>
+                    </div>
+                    <ul className="space-y-3 mb-6">
+                      {tier.features.map((feature) => {
+                        // Features of a higher tier that the user's plan lacks are
+                        // greyed out; the current and lower tiers are already theirs.
+                        const locked = isUpgrade && !currentFeatures.includes(feature);
+
+                        return (
+                          <li
+                            key={feature}
+                            className={`flex items-start gap-2 ${locked ? "text-slate-400" : "text-slate-600"}`}
+                          >
+                            <span aria-hidden className={`w-5 shrink-0 ${locked ? "text-slate-300" : "text-ink-600"}`}>
+                              {locked ? "–" : "✓"}
+                            </span>
+                            <span>
+                              {feature}
+                              {locked && <span className="sr-only"> (not included in your plan)</span>}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <Link
+                      href="/dashboard/billing"
+                      className={`block text-center w-full py-3 rounded-xl font-semibold transition-colors ${
+                        isCurrent
+                          ? "bg-slate-200 text-slate-600 cursor-not-allowed pointer-events-none"
+                          : "bg-ink-600 text-white hover:bg-ink-700"
+                      }`}
+                    >
+                      {isCurrent ? "Current Plan" : tier.price === 0 ? "Manage Plan" : "Upgrade"}
+                    </Link>
+                  </motion.div>
+                );
+              })}
             </div>
             <p className="text-center text-xs text-slate-400 mt-6">Prices exclude VAT.</p>
           </motion.section>
