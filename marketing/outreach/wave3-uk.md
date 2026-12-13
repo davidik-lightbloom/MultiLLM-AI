@@ -1,204 +1,92 @@
-# Wave 3 UK/Ireland Prospects (Ranked by Fit)
+# Wave 3 UK / Ireland prospects. Research only; nothing sent.
+Verified 13 Dec 2026 by curl on raw HTML (mailto links, JSON-LD, Cloudflare-decoded). Orgs already in send-log.csv / prospects.csv skipped (Oxford Insights excluded). Full detail in wave3-uk.csv.
 
----
+**Count: 16 (14 UK, 2 Ireland).** Short of the 20 target and thin on Ireland: Brainpool, ILDA, Irish Tech News, IDA Ireland and TechCentral were Cloudflare-blocked, web search was rate-limited or useless, and the Ireland B2B email rules are not researched, so treat both Irish rows as unverified legally. No AI-literacy trainers or dev-tool communities in the UK were found with a published address; that segment is empty.
 
-## 1. Full Fact — Fit 9
-**Segment:** Fact-checking | **Country:** UK | **Language:** en  
-**Role address:** press@fullfact.org  
-**Published at:** https://fullfact.org/contact/ ("For press enquiries please contact our press team at press@fullfact.org")  
-**Verified fact (2026):** "A model that is wrong on Sunday and right on Monday presents a different problem from one that is consistently wrong" — Public Interest AI Trust Benchmark report, responses recorded July–September 2026.  
-**Source:** https://fullfact.org/ai-benchmark/report-one/  
-**Why:** Accuracy-sensitive org that already benchmarks LLM reliability; natural fit for a "critique request" pitch. UK company limited by guarantee = corporate subscriber under PECR (lower risk).  
-**Risk notes:** Press-desk address only; must pitch as critique request, never claim accuracy gains. No personal-name fallback.
+Leads found but NOT included: CeADAR (ceadar.ie/contact has two Cloudflare-encoded addresses I did not decode; check manually), Silicon Republic and TheJournal.ie (media, not a fit), Evolution AI (hello@evolution.ai, document-AI firm, weak fit), Aiimi (enquiries@aiimi.com, mid-size), Data Science Talent (info@datasciencetalent.co.uk, recruiter), Hello Operator (named address only), GetAI.ie (named address only), Reuters Institute (university inbox, large), ODI (no published email).
 
----
+## Ranked by fit
 
-## 2. Hartz AI — Fit 8
-**Segment:** AI consultancy/training | **Country:** UK | **Language:** en  
-**Role address:** hello@hartzai.com  
-**Published at:** https://www.hartzai.com/contact/  
-**Verified fact (2026):** "84% of UK workers have had no AI-related training in the past 12 months, according to DSIT's AI Skills for Life and Work survey (January 2026)" — blog post dated 12 Feb 2026.  
-**Source:** https://www.hartzai.com/blog/uk-ai-training-gap/  
-**Why:** London-based (Wohl Enterprise Hub), The Hartz Company Ltd (03848015) — clear UK corporate subscriber. Active 2026 blog with cited government data.  
-**Risk notes:** Skip craig@ (personal). Corporate subscriber confirmed.
+### 1. Full Fact - UK - fact-checker - fit 9
+- Contact: press@fullfact.org (fullfact.org/about/contact/, mailto under Media enquiries; the only address published)
+- Hook: publishes a "Public Interest AI Trust Benchmark" that tests leading LLMs over time for inconsistent answers; headline "Wrong on Sunday, right on Monday. Why AI chatbots have a confidence problem". Page undated, do not quote a date. https://fullfact.org/ai-benchmark/
+- Risk: media inbox, not a general one; pitch must be a critique request; they audit LLM accuracy so our lack of accuracy evidence is exposed. Consider their form instead.
 
----
+### 2. FactCheckNI - UK (NI) - fact-checker and trainer - fit 8
+- Contact: info@factcheckni.org (factcheckni.org/about-us/)
+- Hook: article 30 Nov 2026 "Health in NI: Are over 70% of lung cancer cases diagnosed late?"; runs training courses. https://factcheckni.org/articles/health-in-ni-are-over-70-of-lung-cancer-cases-diagnosed-late/
+- Risk: tiny team, reputation is accuracy; no AI policy read; keep it a methodology ask.
 
-## 3. Winder.ai — Fit 8
-**Segment:** LLM/AI consultancy | **Country:** UK | **Language:** en  
-**Role address:** info@winder.ai / sales@winder.ai  
-**Published at:** https://winder.ai/contact/  
-**Verified fact (2026):** "DeepSeek shipped an agent harness in developer preview on 13 August 2026, and it collected 95,386 GitHub stars in about two days, one of the fastest adoption curves GitHub has recorded" — 20 Aug 2026 post comparing AI agent harnesses (Claude Code, Codex, OpenCode, Qwen Code, DeepSeek Harness, Goose, Zed Agent).  
-**Source:** https://winder.ai/a-comparison-of-ai-agent-harnesses-in-2026/  
-**Why:** Bristol-based Winder Research and Development Ltd; UK corporate subscriber. Technical LLM/agent audience aligns with MultiLLM.  
-**Risk notes:** Skip phil@ (personal address).
+### 3. Careful Industries - UK - tech-impact consultancy - fit 7
+- Contact: hello@careful.industries (homepage mailto)
+- Hook: blog 3 Nov 2026 "Who benefits when AI saves time in public services?" on ongoing evaluation of AI tools. https://www.careful.industries/blog/2026-11-ai-time-saving
+- Risk: sceptical of AI hype; avoid sales tone.
 
----
+### 4. Wolfgang Digital - IE - digital marketing/SEO agency - fit 7
+- Contact: hi@wolfgangdigital.com (wolfgangdigital.com/contact)
+- Hook: 22 Sep 2026 research post, 1 in 4 Irish adults has bought a product on AI's advice. https://www.wolfgangdigital.com/blog/one-in-four-irish-adults-has-now-bought-a-product-on-ais-advice/
+- Risk: Irish rules not researched; mid-size; open the post before quoting.
 
-## 4. The Ferret / Ferret Fact Service — Fit 7
-**Segment:** Fact-checking/investigative journalism | **Country:** UK (Scotland) | **Language:** en  
-**Role address:** contact@theferret.scot  
-**Published at:** https://theferret.scot/contact/  
-**Verified fact (2026):** "Swiss private bank Julius Baer introduced developer ILI Group to Scottish Government civil servants working on data centre policy" — 12 Dec 2026 investigation on AI data centres.  
-**Source:** https://theferret.scot/ai-want-a-meeting-with-the-scottish-government-on-ai-data-centres-ask-your-swiss-bank/  
-**Why:** Scottish investigative coop; covers AI policy. Pitch as critique request only.  
-**Risk notes:** Check PECR status (may be unincorporated cooperative). Accuracy-sensitive.
+### 5. Softblues - UK - AI implementation consultancy - fit 7
+- Contact: info@softblues.io (contact page / footer)
+- Hook: 7 Dec 2026 post "Claude vs Microsoft 365 Copilot for UK Firms (2026)". https://softblues.io/blog/claude-vs-microsoft-365-copilot-uk
+- Risk: publishes its own model comparisons; B2B limited company.
 
----
+### 6. Original Objective - UK (Manchester) - AI automation agency - fit 7
+- Contact: hello@originalobjective.com (contact page; also hub@)
+- Hook: 18 Sep 2026 "Best AI Tools for UK Small Businesses in 2026". https://originalobjective.com/blog/best-ai-tools-for-uk-small-businesses-in-2026
+- Risk: sells own automation.
 
-## 5. KlarifAi — Fit 7
-**Segment:** AI training/automation for SMEs | **Country:** UK | **Language:** en  
-**Role address:** hello@klarifai.co.uk  
-**Published at:** https://klarifai.co.uk/contact/  
-**Verified fact (2026):** "AI Consulting for Small Businesses: A Plain UK Guide" — blog post 12 Jun 2026; also "Zapier alternatives in 2026: n8n, Make.com and Power Automate compared honestly for UK SMEs" (2026).  
-**Source:** https://klarifai.co.uk/blog/  
-**Why:** UK SME focus; automation + training aligns with MultiLLM's BYOK multi-LLM angle.  
-**Risk notes:** Site also lists a gmail address — use hello@ only. Corporate subscriber.
+### 7. AI Newsletter (Ultimate Vision Ltd) - UK - independent newsletter - fit 7
+- Contact: editor@ainewsletter.co.uk (mailto + JSON-LD)
+- Hook: editorial policy prefers original documentation then "independent technical or user verification" and never treats aggregators as evidence. https://www.ainewsletter.co.uk/editorial-policy
+- Risk: pre-launch, no issue published yet; publisher also builds AI products.
 
----
+### 8. Agility Tech - UK (London) - AI deployment agency - fit 6
+- Contact: hello@agilitytech.ai
+- Hook: 17 Nov 2026 insights post on managing Claude Code token limits. https://agilitytech.ai/insights/managing-claude-code-token-limits-for
+- Risk: post title not captured; open before quoting.
 
-## 6. The AI Consultancy (London) Ltd — Fit 7
-**Segment:** AI consultancy/training | **Country:** UK | **Language:** en  
-**Role address:** ai@theaiconsultancy.ai  
-**Published at:** https://theaiconsultancy.ai/contact/  
-**Verified fact (2026):** "Custom GPTs retired on 11 December 2026: what UK teams can still do" — blog post 6 Dec 2026; stated 2026 focus on deploying Claude across UK teams.  
-**Source:** https://theaiconsultancy.ai/blog/  
-**Why:** Hoxton, registered in England & Wales. Active Dec 2026 content.  
-**Risk notes:** Claude-focused messaging may limit openness to BYOK multi-LLM. Corporate subscriber.
+### 9. Devocra - UK - AI/software agency - fit 6
+- Contact: hello@devocra.com (sales@ also published; use hello@)
+- Hook: 3 Dec 2026 "Agentic Commerce: Get Your Store Ready for AI Agents (2026)"; 17 Nov 2026 "ChatGPT Business Profiles". https://devocra.com/blog/agentic-commerce-ai-shopping-agents
+- Risk: indirect fit (GEO/SEO content).
 
----
+### 10. LLM Consulting - UK (Leeds) - SME AI consultancy - fit 6
+- Contact: info@llmconsulting.co.uk (homepage mailto)
+- Hook: sells LLM integration and team training to UK SMEs and "chooses an appropriate model" per client. https://www.llmconsulting.co.uk
+- Risk: no dated post; privacy/on-prem positioning may conflict with BYOK cloud.
 
-## 7. Oxford AI School — Fit 7
-**Segment:** AI training | **Country:** UK | **Language:** en  
-**Role address:** Learn@TheOxfordAISchool.com / Press@TheOxfordAISchool.com  
-**Published at:** https://theoxfordaischool.com/contact/  
-**Verified fact (2026):** "Updated 4 September 2026" on AI at Work Cheat Sheet; "State of AI Adoption Report 2026" and Dechert COO Forum talk 9 Dec 2026 on blog.  
-**Source:** https://theoxfordaischool.com/blog/ai-at-work-cheat-sheet/  
-**Why:** UK training provider (Oxford/Est. 2025); practical prompt-engineering audience.  
-**Risk notes:** Corporate subscriber likely. Two role addresses available.
+### 11. Ada Lovelace Institute - UK - research institute - fit 5
+- Contact: hello@adalovelaceinstitute.org (Cloudflare-obfuscated; decoded. media@ also present, do not use)
+- Hook: no single 2026 post verified; pick one before drafting. https://www.adalovelaceinstitute.org/contact/
+- Risk: large, unlikely user; distrusts unproven accuracy.
 
----
+### 12. Pro AI - UK (York) - AI consultancy - fit 5
+- Contact: info@proai.co.uk (JSON-LD only in earlier pass; confirm visible)
+- Hook: 11 Sep 2026 "What an AI Consultant Actually Does". https://proai.co.uk/insights/what-an-ai-consultant-actually-does
 
-## 8. Fifty One Degrees — Fit 7
-**Segment:** AI consultancy | **Country:** UK | **Language:** en  
-**Role address:** hello@51d.co  
-**Published at:** https://51d.co/  
-**Verified fact (2026):** Blog posts dated "AI Strategy & Adoption · AI Agents & Automation · 2026-12-08" and "AI Enablement · 2026-11-30" covering token-cost reduction and founder reads.  
-**Source:** https://51d.co/a-people-centric-approach-to-ai-in-business/  
-**Why:** London W1W 5PF; mid-market consultancy with Dec 2026 content on AI agents/automation.  
-**Risk notes:** UK corporate subscriber.
+### 13. Old St Labs - UK (London) - product studio - fit 5
+- Contact: hello@old.st
+- Hook: posts on vibe-coded app security and "Jekyll and Hyde of Vibe Coding"; dates unconfirmed. https://www.old.st/blog/vibe-coded-app-security
 
----
+### 14. AI Ireland - IE - AI community/training - fit 4
+- Contact: mark@aiireland.ie (named founder; mailto on contact page)
+- Hook: AI workshops for business leaders; AI Awards 2026 highlights. https://www.aiireland.ie/
+- Risk: contact page says they do not respond to unsolicited sales pitches. Feedback ask only, or skip.
 
-## 9. Twist Consultancy — Fit 6
-**Segment:** AI training/implementation/marketing | **Country:** UK | **Language:** en  
-**Role address:** enquiries@twistconsultancy.co.uk  
-**Published at:** https://twistconsultancy.co.uk/  
-**Verified fact (2026):** Registered in England and Wales; site lists AI training courses (AI Power Hour, AI Agents Training, Using AI Safely at Work) with 2026 branding.  
-**Source:** https://twistconsultancy.co.uk/  
-**Why:** UK corporate subscriber. Training focus aligns.  
-**Risk notes:** Need a dated 2026 article quote for stronger personalization.
+### 15. AI Weekly - UK/unknown - newsletter - fit 4
+- Contact: alexis@aiweekly.co (JSON-LD editorial ContactPoint; first-name address)
+- Hook: homepage ranks AI stories daily (seen 12 Dec 2026), 50,000+ readers. https://aiweekly.co/
+- Risk: pitch-saturated; publisher country unconfirmed.
 
----
+### 16. ai3 Labs - UK/US - AI lab - fit 4
+- Contact: hi@ai3.sh (JSON-LD only)
+- Hook: weak; newest dated item is a 14 Jun 2026 structured-data modification. https://ai3.sh
+- Risk: weak 2026 hook; UK entity unconfirmed.
 
-## 10. Eightgen AI — Fit 6
-**Segment:** AI studio/engineering | **Country:** UK | **Language:** en  
-**Role address:** contact@eightgen.ai  
-**Published at:** https://eightgen.ai/  
-**Verified fact (2026):** Founded 2024; "London & Bangalore" coverage; insights page notes "No articles published yet" (Dec 2026).  
-**Source:** https://eightgen.ai/insights/  
-**Why:** London-based; AI engineering + training.  
-**Risk notes:** Thin on 2026 blog content. UK corporate subscriber.
-
----
-
-## 11. Passion Digital — Fit 5
-**Segment:** Digital marketing/SEO/GEO | **Country:** UK | **Language:** en  
-**Role address:** enquiries@passiondigital.co.uk  
-**Published at:** https://passion.digital/contact/  
-**Verified fact (2026):** Blog posts: "Improving Your Technical SEO: Lessons from brightonSEO 2026", "Future of Search 2026: Key Takeaways", "The 9 Best Generative Engine Optimisation Agencies in the UK (2026)".  
-**Source:** https://passion.digital/blog/  
-**Why:** London agency; GEO/AI search focus relevant. Part of Stellar (Pixis AI network).  
-**Risk notes:** Check if mid-size (>250). UK corporate subscriber.
-
----
-
-## 12. Demos — Fit 6
-**Segment:** Think tank/policy | **Country:** UK | **Language:** en  
-**Role address:** hello@demos.co.uk (Cloudflare-decoded from privacy page)  
-**Published at:** https://demos.co.uk/privacy-policy/  
-**Verified fact (2026):** "Generative AI Policy Paper" published 2026: "This policy paper is the start of an ongoing process... We would welcome feedback and critique on any aspect."  
-**Source:** https://demos.co.uk/generative-ai-policy-paper/  
-**Why:** UK think tank; explicitly welcomes critique.  
-**Risk notes:** Charity/unincorporated status unclear — flag PECR. Mid-size. Pitch as critique request.
-
----
-
-## 13. Institute for the Future of Work — Fit 5
-**Segment:** Research/policy | **Country:** UK | **Language:** en  
-**Role address:** team@ifow.org  
-**Published at:** https://www.ifow.org/  
-**Verified fact (2026):** "Building good work in the age of AI" (31 Jul 2026) and "AI Taskforce(s) and IFOW's summer reads" (22 Jul 2026); Responsible AI Sandbox initiative.  
-**Source:** https://www.ifow.org/  
-**Why:** AI + work focus; publishes on AI governance.  
-**Risk notes:** Charity no. 1180718 — likely individual subscriber under PECR. Flag high risk. Pitch as critique request only.
-
----
-
-## 14. UKTN (UK Tech News) — Fit 6
-**Segment:** Media/newsletter | **Country:** UK | **Language:** en  
-**Role address:** editor@uktech.news / hi@uktech.news / partnerships@uktech.news  
-**Published at:** https://www.uktech.news/  
-**Verified fact (2026):** "RAIDS AI launches browser extension to flag rogue ChatGPT responses" — 11 Dec 2026; "AI is the biggest driver of rising cybersecurity complexity" — 10 Dec 2026.  
-**Source:** https://www.uktech.news/ai/  
-**Why:** UK tech media; multiple role addresses; covers AI tooling.  
-**Risk notes:** Media outlet. UK corporate subscriber likely.
-
----
-
-## 15. The AI Journal — Fit 6
-**Segment:** Media/newsletter | **Country:** UK | **Language:** en  
-**Role address:** stories@theaijournal.co.uk  
-**Published at:** https://theaijournal.co.uk/contact/  
-**Verified fact (2026):** "How Predictive People Analytics Helps HR Stop Employee Turnover Before It Starts" — 10 Dec 2026; "How AI is shaping leadership decisions?" — 9 Dec 2026.  
-**Source:** https://theaijournal.co.uk/category/topics/ai-leadership-perspective/  
-**Why:** UK-based AI media; leadership/enterprise audience.  
-**Risk notes:** UK corporate subscriber likely.
-
----
-
-## 16. Silicon Republic — Fit 5
-**Segment:** Media/newsletter | **Country:** Ireland | **Language:** en  
-**Role address:** editorial@siliconrepublic.com / feedback@siliconrepublic.com  
-**Published at:** https://www.siliconrepublic.com/contact/  
-**Verified fact (2026):** "Dublin-headquartered Priothera raises $90m in Series B" — 11 Dec 2026; AI Policy tag active Dec 2026.  
-**Source:** https://www.siliconrepublic.com/tag/ai/  
-**Why:** Dublin HQ; covers AI policy/startups.  
-**Risk notes:** IRELAND — unverified PECR status (flag). Multiple role addresses.
-
----
-
-## 17. TheJournal.ie FactCheck — Fit 5
-**Segment:** Fact-checking | **Country:** Ireland | **Language:** en  
-**Role address:** hello@thejournal.ie (general; factcheck desk address not separately published)  
-**Published at:** https://www.thejournal.ie/contact/  
-**Verified fact (2026):** FactCheck desk exists (thejournal.ie/factcheck/) but no AI-specific fact check found in recent items (Dec 2026); general desk active.  
-**Source:** https://www.thejournal.ie/factcheck/  
-**Why:** Irish fact-checker with dedicated desk.  
-**Risk notes:** IRELAND — unverified PECR status (flag). Pitch as critique request only. FactCheck desk contact not separately published.
-
----
-
-## 18. FactCheckNI — Fit 7
-**Segment:** Fact-checking | **Country:** UK (Northern Ireland) | **Language:** en  
-**Role address:** info@factcheckni.org  
-**Published at:** https://factcheckni.org/  
-**Verified fact (2026):** Offers fact-checking and critical-thinking training across Northern Ireland; site shows active fact checks dated 8 Dec, 30 Nov, 24 Nov 2026.  
-**Source:** https://factcheckni.org/  
-**Why:** NI fact-checker; offers training; active Dec 2026.  
-**Risk notes:** No AI-specific fact check found yet. Verify PECR status (charitable/unincorporated). Pitch as critique request only.
-
----
-
-## 19. Demos — Fit 6 (duplicate entry removed)
-Already listed above as #12.
+## Before any send
+- Open each source page and confirm the quoted fact; several were taken from titles or meta descriptions.
+- Pro AI, ai3 Labs and AI Weekly addresses came from JSON-LD; recheck visibility on the page.
+- Ireland (2 rows) and Full Fact's press inbox need a decision before use.
+- Nothing here has been sent or drafted.
